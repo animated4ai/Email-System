@@ -1,0 +1,732 @@
+"""Email System — a complete, self-contained internal email application.
+
+Stack: Python 3.12 + Flask + SQLite + HTML/CSS/JavaScript.
+Run:  pip install -r requirements.txt && python app.py
+"""
+
+import os
+import re
+import secrets
+import sqlite3
+import uuid
+from datetime import datetime, timezone
+from functools import wraps
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATABASE = os.environ.get("EMAIL_SYSTEM_DB", os.path.join(BASE_DIR, "email_system.db"))
+UPLOAD_DIR = os.environ.get("EMAIL_SYSTEM_UPLOADS", os.path.join(BASE_DIR, "uploads"))
+
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB per file
+MAX_ATTACHMENTS_PER_MAIL = 5
+ALLOWED_EXTENSIONS = {
+    "txt", "pdf", "png", "jpg", "jpeg", "gif", "webp",
+    "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+    "csv", "zip", "md", "mp3", "mp4",
+}
+PAGE_SIZE = 20
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("EMAIL_SYSTEM_SECRET", "dev-only-change-me")
+app.config["MAX_CONTENT_LENGTH"] = 55 * 1024 * 1024
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+
+
+# --------------------------------------------------------------------------
+# Database helpers
+# --------------------------------------------------------------------------
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(_exc):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    db = sqlite3.connect(DATABASE)
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            display_name TEXT NOT NULL DEFAULT '',
+            signature TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS emails (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sender_id INTEGER NOT NULL REFERENCES users(id),
+            subject TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','draft')),
+            draft_to TEXT NOT NULL DEFAULT '',
+            draft_cc TEXT NOT NULL DEFAULT '',
+            draft_bcc TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS recipients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email_id INTEGER NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            kind TEXT NOT NULL CHECK (kind IN ('to','cc','bcc')),
+            is_read INTEGER NOT NULL DEFAULT 0,
+            is_starred INTEGER NOT NULL DEFAULT 0,
+            is_trashed INTEGER NOT NULL DEFAULT 0,
+            is_deleted INTEGER NOT NULL DEFAULT 0,
+            UNIQUE (email_id, user_id)
+        );
+        CREATE TABLE IF NOT EXISTS sender_state (
+            email_id INTEGER PRIMARY KEY REFERENCES emails(id) ON DELETE CASCADE,
+            is_starred INTEGER NOT NULL DEFAULT 0,
+            is_trashed INTEGER NOT NULL DEFAULT 0,
+            is_deleted INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS attachments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email_id INTEGER NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+            filename TEXT NOT NULL,
+            stored_name TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            content_type TEXT NOT NULL DEFAULT 'application/octet-stream'
+        );
+        CREATE TABLE IF NOT EXISTS contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_id INTEGER NOT NULL REFERENCES users(id),
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+    db.commit()
+    db.close()
+
+
+def now_iso():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+# --------------------------------------------------------------------------
+# Auth / CSRF helpers
+# --------------------------------------------------------------------------
+
+def current_user():
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    return get_db().execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def csrf_token():
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_hex(16)
+    return session["csrf"]
+
+
+@app.context_processor
+def inject_globals():
+    user = current_user() if session.get("user_id") else None
+    counts = {"inbox": 0, "drafts": 0}
+    if user:
+        db = get_db()
+        counts["inbox"] = db.execute(
+            "SELECT COUNT(*) c FROM recipients WHERE user_id=? AND is_read=0 AND is_trashed=0 AND is_deleted=0",
+            (user["id"],),
+        ).fetchone()["c"]
+        counts["drafts"] = db.execute(
+            "SELECT COUNT(*) c FROM emails e JOIN sender_state s ON s.email_id=e.id "
+            "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0",
+            (user["id"],),
+        ).fetchone()["c"]
+    return {"csrf_token": csrf_token, "current_user": user, "counts": counts}
+
+
+@app.before_request
+def check_csrf():
+    if request.method == "POST":
+        token = request.form.get("csrf_token", "")
+        if not token or token != session.get("csrf"):
+            abort(400, "Invalid CSRF token. Please go back and try again.")
+
+
+# --------------------------------------------------------------------------
+# Mail helpers
+# --------------------------------------------------------------------------
+
+def parse_addresses(raw):
+    return [a.strip() for a in (raw or "").replace(";", ",").split(",") if a.strip()]
+
+
+def resolve_recipients(db, addresses):
+    """Return (users, missing). Addresses may be usernames or emails."""
+    users, missing, seen = [], [], set()
+    for addr in addresses:
+        row = db.execute(
+            "SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE",
+            (addr, addr),
+        ).fetchone()
+        if row is None:
+            missing.append(addr)
+        elif row["id"] not in seen:
+            seen.add(row["id"])
+            users.append(row)
+    return users, missing
+
+
+def save_attachments(db, email_id, files):
+    saved = 0
+    for f in files:
+        if not f or not f.filename:
+            continue
+        if saved >= MAX_ATTACHMENTS_PER_MAIL:
+            raise ValueError(f"Maximum {MAX_ATTACHMENTS_PER_MAIL} attachments per email.")
+        ext = f.filename.rsplit(".", 1)[-1].lower() if "." in f.filename else ""
+        if ext not in ALLOWED_EXTENSIONS:
+            raise ValueError(f"File type .{ext or '?'} is not allowed: {f.filename}")
+        data = f.read()
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            raise ValueError(f"Attachment too large (max 10 MB): {f.filename}")
+        stored = f"{uuid.uuid4().hex}_{secure_filename(f.filename)}"
+        with open(os.path.join(UPLOAD_DIR, stored), "wb") as fh:
+            fh.write(data)
+        db.execute(
+            "INSERT INTO attachments (email_id, filename, stored_name, size, content_type) VALUES (?,?,?,?,?)",
+            (email_id, f.filename, stored, len(data), f.content_type or "application/octet-stream"),
+        )
+        saved += 1
+    return saved
+
+
+def mail_access(db, email_id, user_id):
+    """Return (email, recipient_row or None, sender_state or None) if user may see it."""
+    email = db.execute("SELECT * FROM emails WHERE id=?", (email_id,)).fetchone()
+    if email is None:
+        return None, None, None
+    rec = db.execute(
+        "SELECT * FROM recipients WHERE email_id=? AND user_id=?", (email_id, user_id)
+    ).fetchone()
+    state = db.execute("SELECT * FROM sender_state WHERE email_id=?", (email_id,)).fetchone()
+    if rec is None and email["sender_id"] != user_id:
+        return None, None, None
+    return email, rec, state
+
+
+def folder_query(folder, user_id, q=""):
+    """Return (sql, params) listing emails for a folder, newest first."""
+    like = f"%{q}%"
+    search = ""
+    params = [user_id]
+    if q:
+        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)")
+    if folder == "inbox":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "r.is_read, r.is_starred, r.kind FROM emails e "
+               "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE r.user_id=? AND r.is_trashed=0 AND r.is_deleted=0 AND e.status='sent'" + search)
+    elif folder == "sent":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "1 AS is_read, s.is_starred, 'to' AS kind FROM emails e "
+               "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE e.sender_id=? AND e.status='sent' AND s.is_trashed=0 AND s.is_deleted=0" + search)
+    elif folder == "drafts":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "1 AS is_read, s.is_starred, 'to' AS kind FROM emails e "
+               "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0" + search)
+    elif folder == "starred":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "r.is_read, 1 AS is_starred, r.kind FROM emails e "
+               "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE r.user_id=? AND r.is_starred=1 AND r.is_trashed=0 AND r.is_deleted=0 AND e.status='sent'" + search +
+               " UNION ALL "
+               "SELECT e.*, u.username, u.display_name, 1, 1, 'to' FROM emails e "
+               "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE e.sender_id=? AND e.status='sent' AND s.is_starred=1 AND s.is_trashed=0 AND s.is_deleted=0" + search)
+        params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        return sql + " ORDER BY created_at DESC, id DESC", params
+    elif folder == "trash":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "r.is_read, r.is_starred, r.kind FROM emails e "
+               "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE r.user_id=? AND r.is_trashed=1 AND r.is_deleted=0" + search +
+               " UNION ALL "
+               "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to' FROM emails e "
+               "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE e.sender_id=? AND s.is_trashed=1 AND s.is_deleted=0" + search)
+        params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        return sql + " ORDER BY created_at DESC, id DESC", params
+    else:
+        abort(404)
+    if q:
+        params += [like] * 4
+    return sql + " ORDER BY e.created_at DESC, e.id DESC", params
+
+
+def recipient_names(db, email_id, kinds, hide_bcc_from=None):
+    rows = db.execute(
+        "SELECT r.kind, u.username, u.display_name, u.email FROM recipients r "
+        "JOIN users u ON u.id=r.user_id WHERE r.email_id=? ORDER BY r.id",
+        (email_id,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        if r["kind"] not in kinds:
+            continue
+        if r["kind"] == "bcc" and hide_bcc_from is not None:
+            continue
+        out.append(r["display_name"] or r["username"])
+    return out
+
+
+# --------------------------------------------------------------------------
+# Auth routes
+# --------------------------------------------------------------------------
+
+@app.route("/")
+def index():
+    return redirect(url_for("mailbox", folder="inbox") if session.get("user_id") else url_for("login"))
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        email = request.form.get("email", "").strip()
+        display = request.form.get("display_name", "").strip()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+        if not USERNAME_RE.match(username):
+            flash("Username must be 3-32 characters: letters, numbers, . _ -", "error")
+        elif not EMAIL_RE.match(email):
+            flash("Enter a valid email address.", "error")
+        elif len(password) < 8:
+            flash("Password must be at least 8 characters.", "error")
+        elif password != confirm:
+            flash("Passwords do not match.", "error")
+        else:
+            db = get_db()
+            exists = db.execute(
+                "SELECT id FROM users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE",
+                (username, email),
+            ).fetchone()
+            if exists:
+                flash("Username or email is already registered.", "error")
+            else:
+                db.execute(
+                    "INSERT INTO users (username, email, password_hash, display_name, created_at) VALUES (?,?,?,?,?)",
+                    (username, email, generate_password_hash(password), display or username, now_iso()),
+                )
+                db.commit()
+                flash("Account created. Please log in.", "success")
+                return redirect(url_for("login"))
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        ident = request.form.get("identifier", "").strip()
+        password = request.form.get("password", "")
+        user = get_db().execute(
+            "SELECT * FROM users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE",
+            (ident, ident),
+        ).fetchone()
+        if user and check_password_hash(user["password_hash"], password):
+            session.clear()
+            session["user_id"] = user["id"]
+            csrf_token()
+            return redirect(url_for("mailbox", folder="inbox"))
+        flash("Invalid username/email or password.", "error")
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    user = current_user()
+    if request.method == "POST":
+        action = request.form.get("action", "profile")
+        db = get_db()
+        if action == "password":
+            current_pw = request.form.get("current_password", "")
+            new_pw = request.form.get("new_password", "")
+            confirm = request.form.get("confirm", "")
+            if not check_password_hash(user["password_hash"], current_pw):
+                flash("Current password is incorrect.", "error")
+            elif len(new_pw) < 8:
+                flash("New password must be at least 8 characters.", "error")
+            elif new_pw != confirm:
+                flash("New passwords do not match.", "error")
+            else:
+                db.execute("UPDATE users SET password_hash=? WHERE id=?",
+                           (generate_password_hash(new_pw), user["id"]))
+                db.commit()
+                flash("Password changed.", "success")
+        else:
+            display = request.form.get("display_name", "").strip()
+            signature = request.form.get("signature", "").strip()
+            db.execute("UPDATE users SET display_name=?, signature=? WHERE id=?",
+                       (display or user["username"], signature, user["id"]))
+            db.commit()
+            flash("Profile saved.", "success")
+        return redirect(url_for("profile"))
+    return render_template("profile.html", user=user)
+
+
+# --------------------------------------------------------------------------
+# Mail routes
+# --------------------------------------------------------------------------
+
+@app.route("/mail/<folder>")
+@login_required
+def mailbox(folder):
+    if folder not in ("inbox", "sent", "drafts", "starred", "trash"):
+        abort(404)
+    user = current_user()
+    q = request.args.get("q", "").strip()
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    sql, params = folder_query(folder, user["id"], q)
+    db = get_db()
+    total = db.execute(f"SELECT COUNT(*) c FROM ({sql})", params).fetchone()["c"]
+    rows = db.execute(sql + " LIMIT ? OFFSET ?", params + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
+    pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    return render_template("mailbox.html", folder=folder, emails=rows, q=q,
+                           page=page, pages=pages, total=total)
+
+
+@app.route("/mail/view/<int:email_id>")
+@login_required
+def view_email(email_id):
+    user = current_user()
+    db = get_db()
+    email, rec, state = mail_access(db, email_id, user["id"])
+    if email is None:
+        abort(404)
+    if email["status"] == "draft":
+        return redirect(url_for("compose", draft=email_id))
+    if rec is not None and not rec["is_read"]:
+        db.execute("UPDATE recipients SET is_read=1 WHERE id=?", (rec["id"],))
+        db.commit()
+    sender = db.execute("SELECT * FROM users WHERE id=?", (email["sender_id"],)).fetchone()
+    is_sender = email["sender_id"] == user["id"]
+    to_names = recipient_names(db, email_id, ("to",))
+    cc_names = recipient_names(db, email_id, ("cc",))
+    bcc_names = recipient_names(db, email_id, ("bcc",)) if is_sender else []
+    attachments = db.execute("SELECT * FROM attachments WHERE email_id=?", (email_id,)).fetchall()
+    starred = bool((rec and rec["is_starred"]) or (is_sender and state and state["is_starred"]))
+    trashed = bool((rec and rec["is_trashed"]) or (is_sender and state and state["is_trashed"]))
+    return render_template("view.html", email=email, sender=sender, to_names=to_names,
+                           cc_names=cc_names, bcc_names=bcc_names, attachments=attachments,
+                           is_sender=is_sender, starred=starred, trashed=trashed)
+
+
+def build_compose_prefill(db, user):
+    prefill = {"to": "", "cc": "", "bcc": "", "subject": "", "body": "", "draft_id": ""}
+    draft_id = request.args.get("draft", type=int)
+    reply_id = request.args.get("reply", type=int)
+    mode = request.args.get("mode", "reply")
+    if draft_id:
+        email, _rec, _state = mail_access(db, draft_id, user["id"])
+        if email is None or email["status"] != "draft" or email["sender_id"] != user["id"]:
+            abort(404)
+        prefill.update(to=email["draft_to"], cc=email["draft_cc"], bcc=email["draft_bcc"],
+                       subject=email["subject"], body=email["body"], draft_id=str(draft_id))
+        return prefill
+    if reply_id:
+        email, rec, _state = mail_access(db, reply_id, user["id"])
+        if email is None:
+            abort(404)
+        sender = db.execute("SELECT * FROM users WHERE id=?", (email["sender_id"],)).fetchone()
+        quoted = "\n".join("> " + line for line in (email["body"] or "").splitlines())
+        if mode == "forward":
+            prefill["subject"] = email["subject"] if email["subject"].lower().startswith("fwd:") else f"Fwd: {email['subject']}"
+            prefill["body"] = (f"\n\n---------- Forwarded message ----------\n"
+                               f"From: {sender['display_name'] or sender['username']}\n"
+                               f"Subject: {email['subject']}\n\n{email['body']}")
+            prefill["forward_from"] = str(reply_id)
+        else:
+            prefill["to"] = sender["username"]
+            prefill["subject"] = email["subject"] if email["subject"].lower().startswith("re:") else f"Re: {email['subject']}"
+            prefill["body"] = f"\n\nOn {email['created_at']}, {sender['display_name'] or sender['username']} wrote:\n{quoted}"
+            if mode == "reply_all":
+                others = []
+                for r in db.execute(
+                    "SELECT u.username FROM recipients r JOIN users u ON u.id=r.user_id "
+                    "WHERE r.email_id=? AND r.kind IN ('to','cc')", (reply_id,)
+                ).fetchall():
+                    if r["username"].lower() not in (user["username"].lower(), sender["username"].lower()):
+                        others.append(r["username"])
+                prefill["cc"] = ", ".join(others)
+    if user["signature"] and not prefill["body"].endswith(user["signature"]):
+        prefill["body"] = (prefill["body"] + f"\n\n--\n{user['signature']}") if prefill["body"] else f"\n\n--\n{user['signature']}"
+    return prefill
+
+
+@app.route("/compose", methods=["GET", "POST"])
+@login_required
+def compose():
+    user = current_user()
+    db = get_db()
+    if request.method == "GET":
+        return render_template("compose.html", prefill=build_compose_prefill(db, user))
+    action = request.form.get("action", "send")
+    to_raw = request.form.get("to", "").strip()
+    cc_raw = request.form.get("cc", "").strip()
+    bcc_raw = request.form.get("bcc", "").strip()
+    subject = request.form.get("subject", "").strip()
+    body = request.form.get("body", "")
+    draft_id = request.form.get("draft_id", type=int)
+    forward_from = request.form.get("forward_from", type=int)
+    files = request.files.getlist("attachments")
+    try:
+        if action == "draft":
+            if draft_id:
+                email, _r, _s = mail_access(db, draft_id, user["id"])
+                if email is None or email["sender_id"] != user["id"] or email["status"] != "draft":
+                    abort(404)
+                db.execute(
+                    "UPDATE emails SET subject=?, body=?, draft_to=?, draft_cc=?, draft_bcc=?, created_at=? WHERE id=?",
+                    (subject, body, to_raw, cc_raw, bcc_raw, now_iso(), draft_id),
+                )
+                email_id = draft_id
+            else:
+                cur = db.execute(
+                    "INSERT INTO emails (sender_id, subject, body, status, draft_to, draft_cc, draft_bcc, created_at) "
+                    "VALUES (?,?,?,'draft',?,?,?,?)",
+                    (user["id"], subject, body, to_raw, cc_raw, bcc_raw, now_iso()),
+                )
+                email_id = cur.lastrowid
+                db.execute("INSERT INTO sender_state (email_id) VALUES (?)", (email_id,))
+            save_attachments(db, email_id, files)
+            db.commit()
+            flash("Draft saved.", "success")
+            return redirect(url_for("mailbox", folder="drafts"))
+        # send
+        to_users, miss_to = resolve_recipients(db, parse_addresses(to_raw))
+        cc_users, miss_cc = resolve_recipients(db, parse_addresses(cc_raw))
+        bcc_users, miss_bcc = resolve_recipients(db, parse_addresses(bcc_raw))
+        missing = miss_to + miss_cc + miss_bcc
+        if missing:
+            flash("Recipient not found in this system: " + ", ".join(missing), "error")
+            return render_template("compose.html", prefill={
+                "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
+                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+        if not to_users:
+            flash("Add at least one recipient in To.", "error")
+            return render_template("compose.html", prefill={
+                "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
+                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+        if draft_id:
+            email, _r, _s = mail_access(db, draft_id, user["id"])
+            if email is None or email["sender_id"] != user["id"] or email["status"] != "draft":
+                abort(404)
+            db.execute(
+                "UPDATE emails SET subject=?, body=?, status='sent', draft_to='', draft_cc='', draft_bcc='', created_at=? WHERE id=?",
+                (subject, body, now_iso(), draft_id),
+            )
+            email_id = draft_id
+        else:
+            cur = db.execute(
+                "INSERT INTO emails (sender_id, subject, body, status, created_at) VALUES (?,?,?,'sent',?)",
+                (user["id"], subject, body, now_iso()),
+            )
+            email_id = cur.lastrowid
+            db.execute("INSERT INTO sender_state (email_id) VALUES (?)", (email_id,))
+        added = set()
+        for kind, group in (("to", to_users), ("cc", cc_users), ("bcc", bcc_users)):
+            for u in group:
+                if u["id"] in added:
+                    continue
+                added.add(u["id"])
+                db.execute("INSERT INTO recipients (email_id, user_id, kind) VALUES (?,?,?)",
+                           (email_id, u["id"], kind))
+        save_attachments(db, email_id, files)
+        if forward_from:
+            orig, _r, _s = mail_access(db, forward_from, user["id"])
+            if orig is not None:
+                for att in db.execute("SELECT * FROM attachments WHERE email_id=?", (forward_from,)).fetchall():
+                    db.execute(
+                        "INSERT INTO attachments (email_id, filename, stored_name, size, content_type) VALUES (?,?,?,?,?)",
+                        (email_id, att["filename"], att["stored_name"], att["size"], att["content_type"]),
+                    )
+        db.commit()
+        flash("Email sent.", "success")
+        return redirect(url_for("mailbox", folder="sent"))
+    except ValueError as exc:
+        db.rollback()
+        flash(str(exc), "error")
+        return render_template("compose.html", prefill={
+            "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
+            "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+
+
+@app.route("/mail/<int:email_id>/action", methods=["POST"])
+@login_required
+def mail_action(email_id):
+    user = current_user()
+    db = get_db()
+    email, rec, state = mail_access(db, email_id, user["id"])
+    if email is None:
+        abort(404)
+    action = request.form.get("action", "")
+    is_sender = email["sender_id"] == user["id"]
+    if action == "star":
+        if rec is not None:
+            db.execute("UPDATE recipients SET is_starred = 1 - is_starred WHERE id=?", (rec["id"],))
+        elif is_sender:
+            db.execute("UPDATE sender_state SET is_starred = 1 - is_starred WHERE email_id=?", (email_id,))
+    elif action == "toggle_read" and rec is not None:
+        db.execute("UPDATE recipients SET is_read = 1 - is_read WHERE id=?", (rec["id"],))
+    elif action == "trash":
+        if rec is not None:
+            db.execute("UPDATE recipients SET is_trashed=1 WHERE id=?", (rec["id"],))
+        if is_sender:
+            db.execute("UPDATE sender_state SET is_trashed=1 WHERE email_id=?", (email_id,))
+    elif action == "restore":
+        if rec is not None:
+            db.execute("UPDATE recipients SET is_trashed=0 WHERE id=?", (rec["id"],))
+        if is_sender:
+            db.execute("UPDATE sender_state SET is_trashed=0 WHERE email_id=?", (email_id,))
+    elif action == "delete":
+        if rec is not None:
+            db.execute("UPDATE recipients SET is_deleted=1 WHERE id=?", (rec["id"],))
+        if is_sender:
+            db.execute("UPDATE sender_state SET is_deleted=1 WHERE email_id=?", (email_id,))
+    else:
+        abort(400)
+    db.commit()
+    nxt = request.form.get("next") or url_for("mailbox", folder="inbox")
+    if not nxt.startswith("/"):
+        nxt = url_for("mailbox", folder="inbox")
+    return redirect(nxt)
+
+
+@app.route("/attachment/<int:att_id>")
+@login_required
+def download_attachment(att_id):
+    user = current_user()
+    db = get_db()
+    att = db.execute("SELECT * FROM attachments WHERE id=?", (att_id,)).fetchone()
+    if att is None:
+        abort(404)
+    email, _r, _s = mail_access(db, att["email_id"], user["id"])
+    if email is None:
+        abort(404)
+    return send_from_directory(UPLOAD_DIR, att["stored_name"], as_attachment=True,
+                               download_name=att["filename"])
+
+
+# --------------------------------------------------------------------------
+# Contacts routes
+# --------------------------------------------------------------------------
+
+@app.route("/contacts", methods=["GET", "POST"])
+@login_required
+def contacts():
+    user = current_user()
+    db = get_db()
+    if request.method == "POST":
+        action = request.form.get("action", "add")
+        if action == "add":
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip()
+            if not name or not EMAIL_RE.match(email):
+                flash("Contact needs a name and a valid email.", "error")
+            else:
+                db.execute(
+                    "INSERT INTO contacts (owner_id, name, email, phone, notes, created_at) VALUES (?,?,?,?,?,?)",
+                    (user["id"], name, email, request.form.get("phone", "").strip(),
+                     request.form.get("notes", "").strip(), now_iso()),
+                )
+                db.commit()
+                flash("Contact added.", "success")
+        elif action == "edit":
+            cid = request.form.get("contact_id", type=int)
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip()
+            if not name or not EMAIL_RE.match(email):
+                flash("Contact needs a name and a valid email.", "error")
+            else:
+                db.execute(
+                    "UPDATE contacts SET name=?, email=?, phone=?, notes=? WHERE id=? AND owner_id=?",
+                    (name, email, request.form.get("phone", "").strip(),
+                     request.form.get("notes", "").strip(), cid, user["id"]),
+                )
+                db.commit()
+                flash("Contact updated.", "success")
+        elif action == "delete":
+            db.execute("DELETE FROM contacts WHERE id=? AND owner_id=?",
+                       (request.form.get("contact_id", type=int), user["id"]))
+            db.commit()
+            flash("Contact deleted.", "success")
+        return redirect(url_for("contacts"))
+    q = request.args.get("q", "").strip()
+    if q:
+        like = f"%{q}%"
+        rows = db.execute(
+            "SELECT * FROM contacts WHERE owner_id=? AND (name LIKE ? OR email LIKE ? OR phone LIKE ?) ORDER BY name",
+            (user["id"], like, like, like),
+        ).fetchall()
+    else:
+        rows = db.execute("SELECT * FROM contacts WHERE owner_id=? ORDER BY name", (user["id"],)).fetchall()
+    edit_id = request.args.get("edit", type=int)
+    editing = None
+    if edit_id:
+        editing = db.execute("SELECT * FROM contacts WHERE id=? AND owner_id=?",
+                             (edit_id, user["id"])).fetchone()
+    return render_template("contacts.html", contacts=rows, q=q, editing=editing)
+
+
+init_db()
+
+if __name__ == "__main__":
+    init_db()
+    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
