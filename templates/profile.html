@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block content %}
+<h1>Profile</h1>
+<div class="card"><p><strong>Username:</strong> {{ user.username }}<br><strong>Email:</strong> {{ user.email }}</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="profile">
+<label>Display name</label><input name="display_name" value="{{ user.display_name }}">
+<label>Signature</label><textarea name="signature" rows="3">{{ user.signature }}</textarea>
+<button class="btn" type="submit">Save profile</button></form></div>
+<div class="card"><h2>Change password</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="password">
+<label>Current password</label><input name="current_password" type="password" required>
+<label>New password</label><input name="new_password" type="password" required>
+<label>Confirm new password</label><input name="confirm" type="password" required>
+<button class="btn" type="submit">Change password</button></form></div>
+{% endblock %}

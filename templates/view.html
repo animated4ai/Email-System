@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}{{ email.subject or 'Email' }}{% endblock %}{% block content %}
+<h1>{{ email.subject or '(no subject)' }}</h1>
+<p class="muted">From: {{ sender.display_name or sender.username }} &lt;{{ sender.email }}&gt;<br>
+To: {{ to_names|join(', ') }}{% if cc_names %}<br>CC: {{ cc_names|join(', ') }}{% endif %}{% if bcc_names %}<br>BCC: {{ bcc_names|join(', ') }}{% endif %}<br>Date: {{ email.created_at }}</p>
+<div class="row">
+<a class="btn" href="{{ url_for('compose', reply=email.id, mode='reply') }}">Reply</a>
+<a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='reply_all') }}">Reply all</a>
+<a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='forward') }}">Forward</a>
+<form method="post" action="{{ url_for('mail_action', email_id=email.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
+<button name="action" value="star" class="btn secondary" type="submit">{{ 'Unstar' if starred else 'Star' }}</button>
+{% if not is_sender %}<button name="action" value="toggle_read" class="btn secondary" type="submit">Mark unread/read</button>{% endif %}
+{% if trashed %}<button name="action" value="restore" class="btn secondary" type="submit">Restore</button><button name="action" value="delete" class="btn danger" type="submit">Delete forever</button>{% else %}<button name="action" value="trash" class="btn secondary" type="submit">Move to trash</button>{% endif %}
+</form></div>
+<div class="mailbody">{{ email.body }}</div>
+{% if attachments %}<h3>Attachments</h3><ul>{% for a in attachments %}<li><a href="{{ url_for('download_attachment', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">({{ a.size }} bytes)</span></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

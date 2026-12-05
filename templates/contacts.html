@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Contacts{% endblock %}{% block content %}
+<h1>Contacts</h1>
+<form method="get" class="row"><input name="q" value="{{ q }}" placeholder="Search contacts…" style="max-width:320px"><button class="btn secondary" type="submit">Search</button></form>
+<div class="card"><h2>{{ 'Edit contact' if editing else 'Add contact' }}</h2>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="action" value="{{ 'edit' if editing else 'add' }}">
+{% if editing %}<input type="hidden" name="contact_id" value="{{ editing.id }}">{% endif %}
+<label>Name</label><input name="name" value="{{ editing.name if editing else '' }}" required>
+<label>Email</label><input name="email" type="email" value="{{ editing.email if editing else '' }}" required>
+<label>Phone</label><input name="phone" value="{{ editing.phone if editing else '' }}">
+<label>Notes</label><input name="notes" value="{{ editing.notes if editing else '' }}">
+<button class="btn" type="submit">{{ 'Save changes' if editing else 'Add contact' }}</button>{% if editing %} <a href="{{ url_for('contacts') }}">Cancel</a>{% endif %}</form></div>
+<table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Notes</th><th>Actions</th></tr>
+{% for c in contacts %}<tr><td>{{ c.name }}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td><td>{{ c.notes }}</td>
+<td><a href="{{ url_for('contacts', edit=c.id) }}">Edit</a>
+<form method="post" class="inline" data-confirm="Delete this contact?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="contact_id" value="{{ c.id }}"><button class="btn danger" type="submit">Delete</button></form></td></tr>
+{% else %}<tr><td colspan="5">No contacts yet.</td></tr>{% endfor %}</table>
+{% endblock %}

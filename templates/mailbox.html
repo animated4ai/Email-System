@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}{{ folder|capitalize }}{% endblock %}{% block content %}
+<h1>{{ folder|capitalize }}</h1>
+<p class="muted">{{ total }} message(s){% if q %} matching “{{ q }}”{% endif %}</p>
+<form method="get" class="row"><input name="q" value="{{ q }}" placeholder="Search subject, body, sender…" style="max-width:380px"><button class="btn secondary" type="submit">Search</button>{% if q %}<a href="{{ url_for('mailbox', folder=folder) }}">Clear</a>{% endif %}</form>
+<table><tr><th></th><th>From</th><th>Subject</th><th>Date</th><th>Actions</th></tr>
+{% for e in emails %}
+<tr class="{{ '' if e.is_read else 'unread' }}">
+<td>{{ '★' if e.is_starred else '☆' }}</td>
+<td>{{ e.sender_display or e.sender_name }}</td>
+<td><a href="{{ url_for('view_email', email_id=e.id) }}">{{ e.subject or '(no subject)' }}</a><br><span class="muted">{{ (e.body or '')[:80] }}</span></td>
+<td>{{ e.created_at }}</td>
+<td><form method="post" action="{{ url_for('mail_action', email_id=e.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button name="action" value="star" class="btn secondary" type="submit">Star</button>
+{% if folder=='trash' %}<button name="action" value="restore" class="btn secondary" type="submit">Restore</button><button name="action" value="delete" class="btn danger" type="submit">Delete forever</button>{% else %}<button name="action" value="trash" class="btn secondary" type="submit">Trash</button>{% endif %}</form></td>
+</tr>
+{% else %}<tr><td colspan="5">No messages here.</td></tr>{% endfor %}
+</table>
+<div class="pager">{% if page>1 %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page-1) }}">← Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page<pages %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page+1) }}">Next →</a>{% endif %}</div>
+{% endblock %}

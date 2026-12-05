@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Email System{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if current_user %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">✉ Email System</a>
+  <form class="topsearch" method="get" action="{{ url_for('mailbox', folder='inbox') }}">
+    <input name="q" placeholder="Search mail…" value="{{ q|default('') }}">
+    <button type="submit">Search</button>
+  </form>
+  <div class="userbox">
+    <span>{{ current_user.display_name or current_user.username }} ({{ current_user.username }})</span>
+    <a href="{{ url_for('profile') }}">Profile</a>
+    <form method="post" action="{{ url_for('logout') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="linkbtn">Logout</button>
+    </form>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="compose-btn" href="{{ url_for('compose') }}">+ Compose</a>
+    <nav>
+      <a href="{{ url_for('mailbox', folder='inbox') }}" class="{{ 'active' if folder|default('')=='inbox' }}">Inbox {% if counts.inbox %}<span class="badge">{{ counts.inbox }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='starred') }}" class="{{ 'active' if folder|default('')=='starred' }}">Starred</a>
+      <a href="{{ url_for('mailbox', folder='sent') }}" class="{{ 'active' if folder|default('')=='sent' }}">Sent</a>
+      <a href="{{ url_for('mailbox', folder='drafts') }}" class="{{ 'active' if folder|default('')=='drafts' }}">Drafts {% if counts.drafts %}<span class="badge">{{ counts.drafts }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='trash') }}" class="{{ 'active' if folder|default('')=='trash' }}">Trash</a>
+      <a href="{{ url_for('contacts') }}" class="{{ 'active' if request.endpoint=='contacts' }}">Contacts</a>
+    </nav>
+  </aside>
+  <main class="content">
+{% else %}
+<main class="authwrap">
+{% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+  </main>
+{% if current_user %}</div>{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
