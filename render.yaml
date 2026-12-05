@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: email-system
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: EMAIL_SYSTEM_SECRET
+        generateValue: true
+      - key: EMAIL_SYSTEM_DB
+        value: /tmp/email_system.db
+      - key: EMAIL_SYSTEM_UPLOADS
+        value: /tmp/uploads
