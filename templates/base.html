@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Email System{% endblock %}</title>
+<title>{% block title %}CodeBrothers Mail{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
 {% if current_user %}
 <header class="topbar">
-  <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">CodeBrothers Mail</a>
+  <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">CodeBrothers <span>Mail</span></a>
   <form class="topsearch" method="get" action="{{ url_for('mailbox', folder='inbox') }}">
-    <input name="q" placeholder="Search mail…" value="{{ q|default('') }}">
+    <input name="q" placeholder="Search mail" value="{{ q|default('') }}">
     <button type="submit">Search</button>
   </form>
   <div class="userbox">
-    <span>{{ current_user.display_name or current_user.username }} ({{ current_user.username }})</span>
-    <a href="{{ url_for('profile') }}">Profile</a>
+    <span class="avatar">{{ (current_user.display_name or current_user.username)[:1]|upper }}</span>
+    <span>{{ current_user.display_name or current_user.username }}<br><small>{{ current_user.username }}@{{ email_domain }}</small></span>
+    <a href="{{ url_for('calendar') }}">Calendar</a>
+    <a href="{{ url_for('profile') }}">Settings / Profile</a>
     <form method="post" action="{{ url_for('logout') }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="linkbtn">Logout</button>
@@ -27,24 +29,39 @@
   <aside class="sidebar">
     <a class="compose-btn" href="{{ url_for('compose') }}">+ Compose</a>
     <nav>
-      <a href="{{ url_for('mailbox', folder='inbox') }}" class="{{ 'active' if folder|default('')=='inbox' }}">Inbox {% if counts.inbox %}<span class="badge">{{ counts.inbox }}</span>{% endif %}</a>
-      <a href="{{ url_for('mailbox', folder='starred') }}" class="{{ 'active' if folder|default('')=='starred' }}">Starred</a>
-      <a href="{{ url_for('mailbox', folder='sent') }}" class="{{ 'active' if folder|default('')=='sent' }}">Sent</a>
-      <a href="{{ url_for('mailbox', folder='drafts') }}" class="{{ 'active' if folder|default('')=='drafts' }}">Drafts {% if counts.drafts %}<span class="badge">{{ counts.drafts }}</span>{% endif %}</a>
-      <a href="{{ url_for('mailbox', folder='trash') }}" class="{{ 'active' if folder|default('')=='trash' }}">Trash</a>
-      <a href="{{ url_for('contacts') }}" class="{{ 'active' if request.endpoint=='contacts' }}">Contacts</a>
+      <a href="{{ url_for('mailbox', folder='inbox') }}" class="{{ 'active' if folder|default('')=='inbox' }}"><span class="dot blue"></span>Inbox{% if counts.inbox %} <span class="badge">{{ counts.inbox }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='starred') }}" class="{{ 'active' if folder|default('')=='starred' }}"><span class="dot amber"></span>Starred</a>
+      <a href="{{ url_for('mailbox', folder='snoozed') }}" class="{{ 'active' if folder|default('')=='snoozed' }}"><span class="dot purple"></span>Snoozed{% if counts.snoozed %} <span class="badge purple-bg">{{ counts.snoozed }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='sent') }}" class="{{ 'active' if folder|default('')=='sent' }}"><span class="dot green"></span>Sent</a>
+      <a href="{{ url_for('mailbox', folder='scheduled') }}" class="{{ 'active' if folder|default('')=='scheduled' }}"><span class="dot pink"></span>Scheduled{% if counts.scheduled %} <span class="badge pink-bg">{{ counts.scheduled }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='drafts') }}" class="{{ 'active' if folder|default('')=='drafts' }}"><span class="dot orange"></span>Drafts{% if counts.drafts %} <span class="badge orange-bg">{{ counts.drafts }}</span>{% endif %}</a>
+      <a href="{{ url_for('mailbox', folder='all') }}" class="{{ 'active' if folder|default('')=='all' }}"><span class="dot teal"></span>All Mail</a>
+      <a href="{{ url_for('mailbox', folder='trash') }}" class="{{ 'active' if folder|default('')=='trash' }}"><span class="dot red"></span>Trash</a>
+    </nav>
+    <div class="side-section">Labels</div>
+    <nav>
+      {% for name, color in labels %}
+      <a href="{{ url_for('mailbox', folder='label-' + name) }}" class="{{ 'active' if folder|default('')=='label-' + name }}"><span class="dot" style="background:{{ color }}"></span>{{ name }}</a>
+      {% endfor %}
+    </nav>
+    <div class="side-section">More</div>
+    <nav>
+      <a href="{{ url_for('calendar') }}" class="{{ 'active' if request.endpoint=='calendar' }}"><span class="dot purple"></span>Calendar</a>
+      <a href="{{ url_for('contacts') }}" class="{{ 'active' if request.endpoint=='contacts' }}"><span class="dot teal"></span>Contacts</a>
+      <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint=='profile' }}"><span class="dot blue"></span>Settings / Profile</a>
     </nav>
   </aside>
   <main class="content">
-{% else %}
-<main class="authwrap">
 {% endif %}
-  {% with messages = get_flashed_messages(with_categories=true) %}
-    {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
-  {% endwith %}
-  {% block content %}{% endblock %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
+{% endwith %}
+{% block content %}{% endblock %}
+{% if current_user %}
   </main>
-{% if current_user %}</div>{% endif %}
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+</div>
+{% endif %}
 </body>
 </html>
