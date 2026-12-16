@@ -1,18 +1,63 @@
-{% extends "base.html" %}{% block title %}{{ folder|capitalize }}{% endblock %}{% block content %}
-<h1>{{ folder|capitalize }}</h1>
+{% extends "base.html" %}
+{% block title %}{{ folder.replace('label-', 'Label: ')|capitalize }}{% endblock %}
+{% block content %}
+<h1 class="page-title gradient-text">{{ folder.replace('label-', 'Label: ')|capitalize }}</h1>
 <p class="muted">{{ total }} message(s){% if q %} matching “{{ q }}”{% endif %}</p>
-<form method="get" class="row"><input name="q" value="{{ q }}" placeholder="Search subject, body, sender…" style="max-width:380px"><button class="btn secondary" type="submit">Search</button>{% if q %}<a href="{{ url_for('mailbox', folder=folder) }}">Clear</a>{% endif %}</form>
-<table><tr><th></th><th>From</th><th>Subject</th><th>Date</th><th>Actions</th></tr>
-{% for e in emails %}
-<tr class="{{ '' if e.is_read else 'unread' }}">
-<td>{{ '★' if e.is_starred else '☆' }}</td>
-<td>{{ e.sender_display or e.sender_name }}</td>
-<td><a href="{{ url_for('view_email', email_id=e.id) }}">{{ e.subject or '(no subject)' }}</a><br><span class="muted">{{ (e.body or '')[:80] }}</span></td>
-<td>{{ e.created_at }}</td>
-<td><form method="post" action="{{ url_for('mail_action', email_id=e.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button name="action" value="star" class="btn secondary" type="submit">Star</button>
-{% if folder=='trash' %}<button name="action" value="restore" class="btn secondary" type="submit">Restore</button><button name="action" value="delete" class="btn danger" type="submit">Delete forever</button>{% else %}<button name="action" value="trash" class="btn secondary" type="submit">Trash</button>{% endif %}</form></td>
-</tr>
-{% else %}<tr><td colspan="5">No messages here.</td></tr>{% endfor %}
+{% if folder == 'scheduled' %}<div class="feature-panel schedule-panel">Scheduled emails send automatically at their date/time (server time). Use Send now to deliver immediately.</div>{% endif %}
+{% if folder == 'snoozed' %}<div class="feature-panel snooze-panel">Snoozed emails return to your Inbox at the time shown. Use Unsnooze to bring one back now.</div>{% endif %}
+<form method="get" class="row search-row">
+  <input name="q" value="{{ q }}" placeholder="Search subject, body, sender…">
+  <button class="btn" type="submit">Search</button>
+</form>
+<table class="mail-table">
+  <tr><th></th><th>From</th><th>Subject</th><th>Date</th><th>Actions</th></tr>
+  {% for e in emails %}
+  {% set row_label = e['label'] if 'label' in e.keys() else '' %}
+  {% set row_snoozed = e['snoozed_until'] if 'snoozed_until' in e.keys() else '' %}
+  <tr class="{{ '' if e.is_read else 'unread' }}">
+    <td class="star-cell">{{ '★' if e.is_starred else '☆' }}</td>
+    <td><span class="avatar small">{{ (e.sender_display or e.sender_name)[:1]|upper }}</span> {{ e.sender_display or e.sender_name }}</td>
+    <td>
+      <a href="{{ url_for('view_email', email_id=e.id) }}">{{ e.subject or '(no subject)' }}</a>
+      {% if row_label %}<span class="label-chip" style="background:{{ label_colors.get(row_label, '#5f6368') }}">{{ row_label }}</span>{% endif %}
+      {% if folder == 'scheduled' and e.scheduled_at %}<span class="label-chip pink-bg">Scheduled {{ e.scheduled_at }}</span>{% endif %}
+      {% if row_snoozed %}<span class="label-chip purple-bg">Snoozed until {{ row_snoozed }}</span>{% endif %}
+      <br><span class="muted">{{ e.body[:90] }}</span>
+    </td>
+    <td>{{ e.scheduled_at if folder == 'scheduled' and e.scheduled_at else e.created_at }}</td>
+    <td>
+      <form method="post" action="{{ url_for('mail_action', email_id=e.id) }}" class="row-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('mailbox', folder=folder) }}">
+        <button name="action" value="star" class="btn secondary small-btn" type="submit">{{ 'Unstar' if e.is_starred else 'Star' }}</button>
+        {% if folder == 'scheduled' %}
+          <button name="action" value="send_now" class="btn small-btn" type="submit">Send now</button>
+          <button name="action" value="cancel_schedule" class="btn secondary small-btn" type="submit">Cancel schedule</button>
+        {% elif folder == 'snoozed' %}
+          <button name="action" value="unsnooze" class="btn snooze-btn small-btn" type="submit">Unsnooze</button>
+        {% elif folder == 'inbox' %}
+          <button name="action" value="snooze" class="btn snooze-btn small-btn" type="submit" title="Snooze until tomorrow 9 AM server time">Snooze</button>
+        {% endif %}
+        <select name="label" class="label-select" aria-label="Label">
+          <option value="">No label</option>
+          {% for name, color in labels %}<option value="{{ name }}" {{ 'selected' if row_label == name }}>{{ name }}</option>{% endfor %}
+        </select>
+        <button name="action" value="label" class="btn label-btn small-btn" type="submit">Tag</button>
+        {% if folder == 'trash' %}
+          <button name="action" value="restore" class="btn secondary small-btn" type="submit">Restore</button>
+          <button name="action" value="delete" class="btn danger small-btn" type="submit">Delete forever</button>
+        {% else %}
+          <button name="action" value="trash" class="btn danger small-btn" type="submit">Trash</button>
+        {% endif %}
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5">No messages here.</td></tr>
+  {% endfor %}
 </table>
-<div class="pager">{% if page>1 %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page-1) }}">← Previous</a>{% endif %}<span>Page {{ page }} of {{ pages }}</span>{% if page<pages %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page+1) }}">Next →</a>{% endif %}</div>
+<div class="pager">
+  {% if page > 1 %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page-1) }}">← Prev</a>{% endif %}
+  {% if has_next %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page+1) }}">Next →</a>{% endif %}
+</div>
 {% endblock %}
