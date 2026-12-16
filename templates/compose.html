@@ -1,15 +1,39 @@
-{% extends "base.html" %}{% block title %}Compose{% endblock %}{% block content %}
-<h1>Compose</h1>
-<form method="post" enctype="multipart/form-data" class="card">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input type="hidden" name="draft_id" value="{{ prefill.draft_id|default('') }}">
-<input type="hidden" name="forward_from" value="{{ prefill.forward_from|default('') }}">
-<label>To (usernames or emails, comma separated)</label><input name="to" value="{{ prefill.to }}">
-<label>CC</label><input name="cc" value="{{ prefill.cc }}">
-<label>BCC</label><input name="bcc" value="{{ prefill.bcc }}">
-<label>Subject</label><input name="subject" value="{{ prefill.subject }}">
-<label>Message</label><textarea name="body" rows="12">{{ prefill.body }}</textarea>
-<label>Attachments (max 5 files, 10 MB each)</label><input name="attachments" type="file" multiple>
-<div class="row"><button class="btn" name="action" value="send" type="submit">Send</button><button class="btn secondary" name="action" value="draft" type="submit">Save draft</button></div>
+{% extends "base.html" %}
+{% block title %}Compose{% endblock %}
+{% block content %}
+<h1 class="page-title gradient-text">Compose</h1>
+<form method="post" enctype="multipart/form-data" class="card compose-card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="draft_id" value="{{ prefill.draft_id|default('') }}">
+  <input type="hidden" name="forward_from" value="{{ prefill.forward_from|default('') }}">
+  <label>To (usernames or emails, comma separated)<input name="to" value="{{ prefill.to }}"></label>
+  <div class="field-row">
+    <label>CC<input name="cc" value="{{ prefill.cc }}"></label>
+    <label>BCC<input name="bcc" value="{{ prefill.bcc }}"></label>
+  </div>
+  <label>Subject<input name="subject" value="{{ prefill.subject }}"></label>
+  <label>Message<textarea name="body" rows="12">{{ prefill.body }}</textarea></label>
+  <label>Attachments (max 5 files, 10 MB each)<input name="attachments" type="file" multiple></label>
+  <div class="feature-panel schedule-panel">
+    <strong>Schedule send</strong>
+    <span class="muted">Pick a future date/time (server time). It will wait in the Scheduled folder, then send automatically.</span>
+    <div class="field-row">
+      <label>Send at<input type="datetime-local" name="schedule_at" value="{{ prefill.schedule_at|default('')|replace(' ', 'T') }}"></label>
+      <label>Label
+        <select name="label">
+          <option value="">No label</option>
+          {% for name, color in labels %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="label-legend">
+      {% for name, color in labels %}<span class="label-chip" style="background:{{ color }}">{{ name }}</span>{% endfor %}
+    </div>
+  </div>
+  <div class="row action-row">
+    <button class="btn" name="action" value="send" type="submit">Send</button>
+    <button class="btn schedule-btn" name="action" value="schedule" type="submit">Schedule send</button>
+    <button class="btn secondary" name="action" value="draft" type="submit">Save draft</button>
+  </div>
 </form>
 {% endblock %}
