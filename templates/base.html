@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body>
 {% if current_user %}
-<header class="topbar">
+<header class="topbar"><button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
   <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">CodeBrothers <span>Mail</span></a>
   <form class="topsearch" method="get" action="{{ url_for('mailbox', folder='inbox') }}">
     <input name="q" placeholder="Search mail" value="{{ q|default('') }}">
@@ -25,7 +25,7 @@
     </form>
   </div>
 </header>
-<div class="layout">
+<div class="nav-overlay" aria-hidden="true"></div><div class="layout">
   <aside class="sidebar">
     <a class="compose-btn" href="{{ url_for('compose') }}">+ Compose</a>
     <nav>
@@ -63,5 +63,5 @@
   </main>
 </div>
 {% endif %}
-<script>(function(){var p=document.getElementById('theme-picker');if(!p)return;p.value=document.documentElement.dataset.theme||'light-blue';p.addEventListener('change',function(){document.documentElement.dataset.theme=p.value;localStorage.setItem('codebrothers-theme',p.value);});})();</script> </body>
+<script>(function(){var p=document.getElementById('theme-picker');if(!p)return;p.value=document.documentElement.dataset.theme||'light-blue';p.addEventListener('change',function(){document.documentElement.dataset.theme=p.value;localStorage.setItem('codebrothers-theme',p.value);});})();</script> {% if current_user %}<a class="mobile-compose" href="{{ url_for('compose') }}" aria-label="Compose">✎ <span>Compose</span></a>{% endif %}<script>(function(){var b=document.querySelector('.menu-toggle'),o=document.querySelector('.nav-overlay');function close(){document.body.classList.remove('nav-open');if(b)b.setAttribute('aria-expanded','false');}if(b)b.addEventListener('click',function(){var open=document.body.classList.toggle('nav-open');b.setAttribute('aria-expanded',open?'true':'false');});if(o)o.addEventListener('click',close);document.querySelectorAll('.sidebar a').forEach(function(a){a.addEventListener('click',close);});document.addEventListener('keydown',function(e){if(e.key==='Escape')close();});})();</script></body>
 </body></html>
