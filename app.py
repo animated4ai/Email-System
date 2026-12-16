@@ -71,7 +71,7 @@ def close_db(_exc):
 
 def init_db():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    db = sqlite3.connect(DATABASE); _cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}; [db.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT NOT NULL DEFAULT ''") for c in ("first_name", "last_name") if _cols and c not in _cols]; ensure_feature_schema(db)
+    db = sqlite3.connect(DATABASE); _cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}; [db.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT NOT NULL DEFAULT ''") for c in ("first_name", "last_name") if _cols and c not in _cols]
     db.executescript(
         """
         CREATE TABLE IF NOT EXISTS users (
