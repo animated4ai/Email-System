@@ -256,7 +256,7 @@ def folder_query(folder, user_id, q=""):
     """Return (sql, params) listing emails for a folder, newest first."""
     like = f"%{q}%"
     search = ""
-    search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id]
+    search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id]
     if _fq: return _fq
         search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)")
     if folder == "inbox":
@@ -283,7 +283,7 @@ def folder_query(folder, user_id, q=""):
                "SELECT e.*, u.username, u.display_name, 1, 1, 'to' FROM emails e "
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND e.status='sent' AND s.is_starred=1 AND s.is_trashed=0 AND s.is_deleted=0" + search)
-        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
         return sql + " ORDER BY created_at DESC, id DESC", params
     elif folder == "trash":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
@@ -294,7 +294,7 @@ def folder_query(folder, user_id, q=""):
                "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to', s.label, s.snoozed_until FROM emails e "
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND s.is_trashed=1 AND s.is_deleted=0" + search)
-        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
         return sql + " ORDER BY created_at DESC, id DESC", params
     else:
         abort(404)
@@ -770,15 +770,15 @@ def feature_folder_query(folder, user_id, search, like, q):
                "WHERE r.user_id=? AND e.status='sent' AND r.snoozed_until>datetime('now') "
                "AND r.is_trashed=0 AND r.is_deleted=0" + search)
         return sql + " ORDER BY r.snoozed_until ASC, e.id DESC", [user_id] + likes
-    label = folder[6:]
+    label = folder[6:] or "%"
     sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
            "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
            "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
-           "WHERE r.user_id=? AND r.label=? AND r.is_deleted=0" + search +
+           "WHERE r.user_id=? AND r.label LIKE ? AND r.is_deleted=0" + search +
            " UNION ALL "
            "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to', s.label, s.snoozed_until FROM emails e "
            "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
-           "WHERE e.sender_id=? AND s.label=? AND s.is_deleted=0" + search)
+           "WHERE e.sender_id=? AND s.label LIKE ? AND s.is_deleted=0" + search)
     params = [user_id, label] + likes + [user_id, label] + likes
     return sql + " ORDER BY created_at DESC, id DESC", params
 
