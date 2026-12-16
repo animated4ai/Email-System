@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light-blue">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}CodeBrothers Mail{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
+<script>(function(){var t=localStorage.getItem('codebrothers-theme');if(['light-blue','purple','green','pink','dark'].indexOf(t)<0)t='light-blue';document.documentElement.dataset.theme=t;})();</script> <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body>
 {% if current_user %}
 <header class="topbar">
@@ -50,8 +50,8 @@
       <a href="{{ url_for('contacts') }}" class="{{ 'active' if request.endpoint=='contacts' }}"><span class="dot teal"></span>Contacts</a>
       <a href="{{ url_for('profile') }}" class="{{ 'active' if request.endpoint=='profile' }}"><span class="dot blue"></span>Settings / Profile</a>
     </nav>
-  </aside>
-  <main class="content">
+  <div class="theme-picker"><label for="theme-picker">Theme</label><select id="theme-picker" aria-label="Theme colour"><option value="light-blue">Light blue</option><option value="purple">Purple</option><option value="green">Green</option><option value="pink">Pink</option><option value="dark">Dark</option></select><div class="theme-swatches" aria-hidden="true"><span class="swatch swatch-blue"></span><span class="swatch swatch-purple"></span><span class="swatch swatch-green"></span><span class="swatch swatch-pink"></span><span class="swatch swatch-dark"></span></div></div> </aside>
+  </aside><main class="content">
 {% endif %}
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% for category, message in messages %}
@@ -63,5 +63,5 @@
   </main>
 </div>
 {% endif %}
-</body>
-</html>
+<script>(function(){var p=document.getElementById('theme-picker');if(!p)return;p.value=document.documentElement.dataset.theme||'light-blue';p.addEventListener('change',function(){document.documentElement.dataset.theme=p.value;localStorage.setItem('codebrothers-theme',p.value);});})();</script> </body>
+</body></html>
