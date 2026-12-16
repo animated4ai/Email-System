@@ -277,3 +277,32 @@ input,select,textarea{font-size:16px}.calendar-hero{padding:20px}.event-card{wid
 }
 @media(max-width:420px){.brand{font-size:16px}.userbox .linkbtn{font-size:13px}.content{margin:6px;padding:12px}.mobile-compose{right:12px;bottom:14px;padding:13px 16px}.compose-window-head{padding:11px 14px}}
 @media(prefers-reduced-motion:reduce){.sidebar,.nav-overlay{transition:none}}
+
+/* Mangools-style auth pages with light blue accent */
+.mangools-auth{position:relative;isolation:isolate;min-height:100dvh;width:100%;display:grid;place-items:center;padding:48px 20px;overflow:hidden;background:radial-gradient(circle at 14% 18%,rgba(255,183,165,.72),transparent 29%),radial-gradient(circle at 86% 14%,rgba(255,205,210,.82),transparent 31%),radial-gradient(circle at 82% 92%,rgba(186,225,255,.9),transparent 35%),linear-gradient(135deg,#fffaf0 0%,#fff4e5 48%,#eef7ff 100%);color:#202124}
+.auth-blob{position:absolute;z-index:-1;filter:blur(1px);opacity:.88}
+.blob-one{width:340px;height:340px;left:-90px;top:-90px;border-radius:58% 42% 55% 45%/48% 58% 42% 52%;background:linear-gradient(135deg,#ffb199,#ff8fab)}
+.blob-two{width:300px;height:300px;right:-70px;top:8%;border-radius:42% 58% 46% 54%/58% 42% 58% 42%;background:linear-gradient(135deg,#ffd6a5,#ffafcc)}
+.blob-three{width:380px;height:380px;right:8%;bottom:-190px;border-radius:55% 45% 42% 58%/45% 55% 48% 52%;background:linear-gradient(135deg,#bae6fd,#7dd3fc)}
+.mangools-auth .auth-card{position:relative;width:min(480px,100%);background:rgba(255,255,255,.97);color:#202124;border:1px solid rgba(186,225,255,.9);border-radius:28px;padding:42px 44px;box-shadow:0 24px 70px rgba(11,87,208,.16),0 8px 28px rgba(255,143,171,.16);text-align:center}
+.mangools-auth .auth-card.wide{width:min(560px,100%)}
+.mangools-auth .auth-brand{display:inline-flex;align-items:center;gap:6px;background:#e0f2fe;color:#075985;border-radius:999px;padding:8px 14px;font-weight:800;letter-spacing:.1px;margin-bottom:22px}
+.mangools-auth .auth-brand span{color:#0284c7}
+.mangools-auth h1{font-size:clamp(34px,5vw,44px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;color:#202124}
+.mangools-auth .auth-subtitle{color:#6b7280;font-size:16px;line-height:1.5;margin:0 0 28px}
+.mangools-auth .auth-form{display:flex;flex-direction:column;gap:16px;text-align:left}
+.mangools-auth .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mangools-auth .auth-field{display:flex;flex-direction:column;gap:8px;color:#3c4043;font-size:14px;font-weight:700}
+.mangools-auth .input-icon-wrap,.mangools-auth .username-field.icon-field{display:flex;align-items:center;gap:10px;background:#fff;border:1.5px solid #dbe7f5;border-radius:14px;padding:0 14px;transition:border-color .18s ease,box-shadow .18s ease}
+.mangools-auth .input-icon-wrap:focus-within,.mangools-auth .username-field.icon-field:focus-within{border-color:#38bdf8;box-shadow:0 0 0 4px rgba(56,189,248,.18)}
+.mangools-auth .input-icon{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:#e0f2fe;color:#0284c7;font-size:15px;font-weight:800}
+.mangools-auth .input-icon-wrap input,.mangools-auth .username-field.icon-field input{flex:1;min-width:0;border:0;background:transparent;color:#202124;padding:15px 0;border-radius:0;box-shadow:none;font-size:16px}
+.mangools-auth .input-icon-wrap input:focus,.mangools-auth .username-field.icon-field input:focus{border:0;box-shadow:none;outline:none}
+.mangools-auth .domain-suffix{color:#6b7280;font-size:13px;font-weight:600;white-space:nowrap}
+.mangools-auth .field-hint{color:#80868b;font-size:13px;line-height:1.45;margin:-6px 0 0}
+.mangools-auth .auth-btn{width:100%;border:0;border-radius:999px;padding:15px 24px;margin-top:4px;background:linear-gradient(135deg,#38bdf8,#0b57d0);color:#fff;font-size:16px;font-weight:800;box-shadow:0 12px 26px rgba(11,87,208,.28);cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.mangools-auth .auth-btn:hover{transform:translateY(-1px);box-shadow:0 16px 32px rgba(11,87,208,.32)}
+.mangools-auth .auth-switch{color:#5f6368;margin:24px 0 0;text-align:center}
+.mangools-auth .auth-switch a,.mangools-auth .auth-links a{color:#0b57d0;font-weight:800}
+.mangools-auth .auth-links{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:14px;padding-top:16px;border-top:1px solid #e8eef7;color:#9aa0a6;font-size:14px}
+@media(max-width:640px){.mangools-auth{padding:28px 14px}.mangools-auth .auth-card{padding:32px 22px;border-radius:24px}.mangools-auth .field-row{grid-template-columns:1fr}.blob-one{width:230px;height:230px}.blob-two{width:210px;height:210px}.blob-three{width:260px;height:260px}.mangools-auth .domain-suffix{font-size:11px}.mangools-auth .input-icon{flex-basis:28px;width:28px;height:28px}}
