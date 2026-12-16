@@ -1,16 +1,58 @@
-{% extends "base.html" %}{% block title %}{{ email.subject or 'Email' }}{% endblock %}{% block content %}
-<h1>{{ email.subject or '(no subject)' }}</h1>
+{% extends "base.html" %}
+{% block title %}{{ email.subject or 'Email' }}{% endblock %}
+{% block content %}
+<h1 class="page-title gradient-text">{{ email.subject or '(no subject)' }}</h1>
+{% if email.scheduled_at %}<div class="feature-panel schedule-panel">Scheduled to send at <strong>{{ email.scheduled_at }}</strong> (server time).</div>{% endif %}
 <p class="muted">From: {{ sender.display_name or sender.username }} &lt;{{ sender.email }}&gt;<br>
 To: {{ to_names|join(', ') }}{% if cc_names %}<br>CC: {{ cc_names|join(', ') }}{% endif %}{% if bcc_names %}<br>BCC: {{ bcc_names|join(', ') }}{% endif %}<br>Date: {{ email.created_at }}</p>
-<div class="row">
-<a class="btn" href="{{ url_for('compose', reply=email.id, mode='reply') }}">Reply</a>
-<a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='reply_all') }}">Reply all</a>
-<a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='forward') }}">Forward</a>
-<form method="post" action="{{ url_for('mail_action', email_id=email.id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
-<button name="action" value="star" class="btn secondary" type="submit">{{ 'Unstar' if starred else 'Star' }}</button>
-{% if not is_sender %}<button name="action" value="toggle_read" class="btn secondary" type="submit">Mark unread/read</button>{% endif %}
-{% if trashed %}<button name="action" value="restore" class="btn secondary" type="submit">Restore</button><button name="action" value="delete" class="btn danger" type="submit">Delete forever</button>{% else %}<button name="action" value="trash" class="btn secondary" type="submit">Move to trash</button>{% endif %}
-</form></div>
+<div class="row action-row">
+  <a class="btn" href="{{ url_for('compose', reply=email.id, mode='reply') }}">Reply</a>
+  <a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='reply_all') }}">Reply all</a>
+  <a class="btn secondary" href="{{ url_for('compose', reply=email.id, mode='forward') }}">Forward</a>
+  <form method="post" action="{{ url_for('mail_action', email_id=email.id) }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button name="action" value="star" class="btn secondary" type="submit">{{ 'Unstar' if starred else 'Star' }}</button>
+    {% if not is_sender %}<button name="action" value="toggle_read" class="btn secondary" type="submit">Mark unread/read</button>{% endif %}
+    {% if email.scheduled_at %}
+      <button name="action" value="send_now" class="btn schedule-btn" type="submit">Send now</button>
+      <button name="action" value="cancel_schedule" class="btn secondary" type="submit">Cancel schedule</button>
+    {% endif %}
+    {% if trashed %}
+      <button name="action" value="restore" class="btn secondary" type="submit">Restore</button>
+      <button name="action" value="delete" class="btn danger" type="submit">Delete forever</button>
+    {% else %}
+      <button name="action" value="trash" class="btn danger" type="submit">Move to trash</button>
+    {% endif %}
+  </form>
+</div>
+<div class="feature-grid">
+  {% if not is_sender %}
+  <form method="post" action="{{ url_for('mail_action', email_id=email.id) }}" class="feature-panel snooze-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ url_for('mailbox', folder='snoozed') }}">
+    <strong>Snooze</strong>
+    <span class="muted">Hide until a date/time (server time), or leave blank for tomorrow 9 AM.</span>
+    <input type="datetime-local" name="snooze_until">
+    <div class="row">
+      <button name="action" value="snooze" class="btn snooze-btn" type="submit">Snooze</button>
+      <button name="action" value="unsnooze" class="btn secondary" type="submit">Unsnooze</button>
+    </div>
+  </form>
+  {% endif %}
+  <form method="post" action="{{ url_for('mail_action', email_id=email.id) }}" class="feature-panel label-panel">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <strong>Label / Tag</strong>
+    <span class="muted">Colourful labels also appear in the sidebar.</span>
+    <select name="label">
+      <option value="">No label</option>
+      {% for name, color in labels %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+    </select>
+    <div class="label-legend">{% for name, color in labels %}<span class="label-chip" style="background:{{ color }}">{{ name }}</span>{% endfor %}</div>
+    <button name="action" value="label" class="btn label-btn" type="submit">Apply label</button>
+  </form>
+</div>
 <div class="mailbody">{{ email.body }}</div>
 {% if attachments %}<h3>Attachments</h3><ul>{% for a in attachments %}<li><a href="{{ url_for('download_attachment', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">({{ a.size }} bytes)</span></li>{% endfor %}</ul>{% endif %}
 {% endblock %}
