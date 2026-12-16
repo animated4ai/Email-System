@@ -306,3 +306,10 @@ input,select,textarea{font-size:16px}.calendar-hero{padding:20px}.event-card{wid
 .mangools-auth .auth-switch a,.mangools-auth .auth-links a{color:#0b57d0;font-weight:800}
 .mangools-auth .auth-links{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:14px;padding-top:16px;border-top:1px solid #e8eef7;color:#9aa0a6;font-size:14px}
 @media(max-width:640px){.mangools-auth{padding:28px 14px}.mangools-auth .auth-card{padding:32px 22px;border-radius:24px}.mangools-auth .field-row{grid-template-columns:1fr}.blob-one{width:230px;height:230px}.blob-two{width:210px;height:210px}.blob-three{width:260px;height:260px}.mangools-auth .domain-suffix{font-size:11px}.mangools-auth .input-icon{flex-basis:28px;width:28px;height:28px}}
+
+/* Balanced light blue auth theme */
+.mangools-auth{background:radial-gradient(circle at 16% 18%,rgba(186,225,255,.82),transparent 31%),radial-gradient(circle at 86% 16%,rgba(219,240,255,.9),transparent 34%),radial-gradient(circle at 82% 92%,rgba(165,216,255,.78),transparent 36%),linear-gradient(135deg,#f4faff 0%,#e8f2fe 52%,#dbeafe 100%)}
+.mangools-auth .blob-one,.mangools-auth .blob-two{display:none}
+.mangools-auth .blob-three{background:linear-gradient(135deg,#bae6fd,#7dd3fc);opacity:.58}
+.mangools-auth .auth-card{border-color:#c9dcf5;box-shadow:0 24px 70px rgba(11,87,208,.16),0 8px 28px rgba(56,189,248,.14)}
+.mangools-auth .auth-subtitle{margin-top:2px}
