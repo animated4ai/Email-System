@@ -428,7 +428,7 @@ def profile():
 @app.route("/mail/<folder>")
 @login_required
 def mailbox(folder):
-    if folder not in ("inbox", "sent", "drafts", "starred", "trash"):
+    if folder not in ("inbox", "sent", "drafts", "starred", "trash", "scheduled", "snoozed", "all") and not folder.startswith("label-"):
         abort(404)
     user = current_user()
     q = request.args.get("q", "").strip()
@@ -439,7 +439,7 @@ def mailbox(folder):
     rows = db.execute(sql + " LIMIT ? OFFSET ?", params + [PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
     pages = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
     return render_template("mailbox.html", folder=folder, emails=rows, q=q,
-                           page=page, pages=pages, total=total)
+                           page=page, pages=pages, total=total, has_next=page < pages)
 
 
 @app.route("/mail/view/<int:email_id>")
