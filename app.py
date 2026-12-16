@@ -171,12 +171,12 @@ def inject_globals():
     if user:
         db = get_db()
         counts["inbox"] = db.execute(
-            "SELECT COUNT(*) c FROM recipients WHERE user_id=? AND is_read=0 AND is_trashed=0 AND is_deleted=0",
+            "SELECT COUNT(*) c FROM recipients r JOIN emails e ON e.id=r.email_id WHERE r.user_id=? AND e.status='sent' AND r.is_read=0 AND r.is_trashed=0 AND r.is_deleted=0 AND (r.snoozed_until IS NULL OR r.snoozed_until<=datetime('now'))",
             (user["id"],),
         ).fetchone()["c"]
         counts["drafts"] = db.execute(
             "SELECT COUNT(*) c FROM emails e JOIN sender_state s ON s.email_id=e.id "
-            "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0",
+            "WHERE e.sender_id=? AND e.status='draft' AND e.scheduled_at IS NULL AND s.is_trashed=0 AND s.is_deleted=0",
             (user["id"],),
         ).fetchone()["c"]
     counts["scheduled"] = db.execute("SELECT COUNT(*) c FROM emails WHERE sender_id=? AND status='draft' AND scheduled_at IS NOT NULL", (user["id"],)).fetchone()["c"] if user else 0; counts["snoozed"] = db.execute("SELECT COUNT(*) c FROM recipients WHERE user_id=? AND snoozed_until>datetime('now') AND is_trashed=0 AND is_deleted=0", (user["id"],)).fetchone()["c"] if user else 0; return {"csrf_token": csrf_token, "current_user": user, "counts": counts, "email_domain": EMAIL_DOMAIN, "labels": LABELS, "label_colors": dict(LABELS)}
@@ -586,8 +586,8 @@ def compose():
                 if u["id"] in added:
                     continue
                 added.add(u["id"])
-                db.execute("INSERT INTO recipients (email_id, user_id, kind) VALUES (?,?,?)",
-                           (email_id, u["id"], kind))
+                db.execute("INSERT INTO recipients (email_id, user_id, kind, label) VALUES (?,?,?,?)",
+                           (email_id, u["id"], kind, request.form.get("label", "") if u["id"] == user["id"] and request.form.get("label", "") in dict(LABELS) else ""))
         save_attachments(db, email_id, files)
         if forward_from:
             orig, _r, _s = mail_access(db, forward_from, user["id"])
