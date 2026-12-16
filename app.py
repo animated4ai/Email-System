@@ -9,7 +9,7 @@ import re
 import secrets
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import (
@@ -71,7 +71,7 @@ def close_db(_exc):
 
 def init_db():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    db = sqlite3.connect(DATABASE); _cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}; [db.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT NOT NULL DEFAULT ''") for c in ("first_name", "last_name") if _cols and c not in _cols]
+    db = sqlite3.connect(DATABASE); _cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}; [db.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT NOT NULL DEFAULT ''") for c in ("first_name", "last_name") if _cols and c not in _cols]; ensure_feature_schema(db)
     db.executescript(
         """
         CREATE TABLE IF NOT EXISTS users (
@@ -91,7 +91,7 @@ def init_db():
             status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent','draft')),
             draft_to TEXT NOT NULL DEFAULT '',
             draft_cc TEXT NOT NULL DEFAULT '',
-            draft_bcc TEXT NOT NULL DEFAULT '',
+            draft_bcc TEXT NOT NULL DEFAULT '', scheduled_at TEXT,
             created_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS recipients (
@@ -102,14 +102,14 @@ def init_db():
             is_read INTEGER NOT NULL DEFAULT 0,
             is_starred INTEGER NOT NULL DEFAULT 0,
             is_trashed INTEGER NOT NULL DEFAULT 0,
-            is_deleted INTEGER NOT NULL DEFAULT 0,
+            is_deleted INTEGER NOT NULL DEFAULT 0, label TEXT NOT NULL DEFAULT '', snoozed_until TEXT,
             UNIQUE (email_id, user_id)
         );
         CREATE TABLE IF NOT EXISTS sender_state (
             email_id INTEGER PRIMARY KEY REFERENCES emails(id) ON DELETE CASCADE,
             is_starred INTEGER NOT NULL DEFAULT 0,
             is_trashed INTEGER NOT NULL DEFAULT 0,
-            is_deleted INTEGER NOT NULL DEFAULT 0
+            is_deleted INTEGER NOT NULL DEFAULT 0, label TEXT NOT NULL DEFAULT '', snoozed_until TEXT
         );
         CREATE TABLE IF NOT EXISTS attachments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -167,7 +167,7 @@ def csrf_token():
 @app.context_processor
 def inject_globals():
     user = current_user() if session.get("user_id") else None
-    counts = {"inbox": 0, "drafts": 0}
+    counts = {"inbox": 0, "drafts": 0, "scheduled": 0, "snoozed": 0}
     if user:
         db = get_db()
         counts["inbox"] = db.execute(
@@ -179,7 +179,7 @@ def inject_globals():
             "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0",
             (user["id"],),
         ).fetchone()["c"]
-    return {"csrf_token": csrf_token, "current_user": user, "counts": counts, "email_domain": EMAIL_DOMAIN}
+    counts["scheduled"] = db.execute("SELECT COUNT(*) c FROM emails WHERE sender_id=? AND status='draft' AND scheduled_at IS NOT NULL", (user["id"],)).fetchone()["c"] if user else 0; counts["snoozed"] = db.execute("SELECT COUNT(*) c FROM recipients WHERE user_id=? AND snoozed_until>datetime('now') AND is_trashed=0 AND is_deleted=0", (user["id"],)).fetchone()["c"] if user else 0; return {"csrf_token": csrf_token, "current_user": user, "counts": counts, "email_domain": EMAIL_DOMAIN, "labels": LABELS, "label_colors": dict(LABELS)}
 
 
 @app.before_request
@@ -256,14 +256,14 @@ def folder_query(folder, user_id, q=""):
     """Return (sql, params) listing emails for a folder, newest first."""
     like = f"%{q}%"
     search = ""
-    params = [user_id]
-    if q:
+    search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id]
+    if _fq: return _fq
         search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)")
     if folder == "inbox":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
-               "r.is_read, r.is_starred, r.kind FROM emails e "
+               "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
                "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
-               "WHERE r.user_id=? AND r.is_trashed=0 AND r.is_deleted=0 AND e.status='sent'" + search)
+               "WHERE r.user_id=? AND r.is_trashed=0 AND r.is_deleted=0 AND e.status='sent' AND (r.snoozed_until IS NULL OR r.snoozed_until<=datetime('now'))" + search)
     elif folder == "sent":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
                "1 AS is_read, s.is_starred, 'to' AS kind FROM emails e "
@@ -273,7 +273,7 @@ def folder_query(folder, user_id, q=""):
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
                "1 AS is_read, s.is_starred, 'to' AS kind FROM emails e "
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
-               "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0" + search)
+               "WHERE e.sender_id=? AND e.status='draft' AND e.scheduled_at IS NULL AND s.is_trashed=0 AND s.is_deleted=0" + search)
     elif folder == "starred":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
                "r.is_read, 1 AS is_starred, r.kind FROM emails e "
@@ -283,18 +283,18 @@ def folder_query(folder, user_id, q=""):
                "SELECT e.*, u.username, u.display_name, 1, 1, 'to' FROM emails e "
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND e.status='sent' AND s.is_starred=1 AND s.is_trashed=0 AND s.is_deleted=0" + search)
-        params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
         return sql + " ORDER BY created_at DESC, id DESC", params
     elif folder == "trash":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
-               "r.is_read, r.is_starred, r.kind FROM emails e "
+               "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
                "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE r.user_id=? AND r.is_trashed=1 AND r.is_deleted=0" + search +
                " UNION ALL "
-               "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to' FROM emails e "
+               "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to', s.label, s.snoozed_until FROM emails e "
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND s.is_trashed=1 AND s.is_deleted=0" + search)
-        params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
+        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
         return sql + " ORDER BY created_at DESC, id DESC", params
     else:
         abort(404)
@@ -517,7 +517,7 @@ def compose():
     db = get_db()
     if request.method == "GET":
         return render_template("compose.html", prefill=build_compose_prefill(db, user))
-    action = request.form.get("action", "send")
+    action = request.form.get("action", "send"); schedule_at = request.form.get("schedule_at", "").strip().replace("T", " ")
     to_raw = request.form.get("to", "").strip()
     cc_raw = request.form.get("cc", "").strip()
     bcc_raw = request.form.get("bcc", "").strip()
@@ -544,12 +544,12 @@ def compose():
                     (user["id"], subject, body, to_raw, cc_raw, bcc_raw, now_iso()),
                 )
                 email_id = cur.lastrowid
-                db.execute("INSERT INTO sender_state (email_id) VALUES (?)", (email_id,))
+                db.execute("INSERT INTO sender_state (email_id, label) VALUES (?, ?)", (email_id, request.form.get("label", "") if request.form.get("label", "") in dict(LABELS) else ""))
             save_attachments(db, email_id, files)
             db.commit()
             flash("Draft saved.", "success")
             return redirect(url_for("mailbox", folder="drafts"))
-        # send
+        if action == "schedule" and (not schedule_at or schedule_at <= datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")): flash("Pick a future date and time to schedule this email.", "error"); return render_template("compose.html", prefill={"to": to, "cc": cc, "bcc": bcc, "subject": subject, "body": body, "draft_id": str(draft_id or ""), "forward_from": str(forward_from or ""), "schedule_at": schedule_at})  # send / schedule
         to_users, miss_to = resolve_recipients(db, parse_addresses(to_raw))
         cc_users, miss_cc = resolve_recipients(db, parse_addresses(cc_raw))
         bcc_users, miss_bcc = resolve_recipients(db, parse_addresses(bcc_raw))
@@ -558,28 +558,28 @@ def compose():
             flash("Recipient not found in this system: " + ", ".join(missing), "error")
             return render_template("compose.html", prefill={
                 "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
-                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or ""), "schedule_at": schedule_at})
         if not to_users:
             flash("Add at least one recipient in To.", "error")
             return render_template("compose.html", prefill={
                 "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
-                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+                "draft_id": str(draft_id or ""), "forward_from": str(forward_from or ""), "schedule_at": schedule_at})
         if draft_id:
             email, _r, _s = mail_access(db, draft_id, user["id"])
             if email is None or email["sender_id"] != user["id"] or email["status"] != "draft":
                 abort(404)
             db.execute(
-                "UPDATE emails SET subject=?, body=?, status='sent', draft_to='', draft_cc='', draft_bcc='', created_at=? WHERE id=?",
-                (subject, body, now_iso(), draft_id),
+                "UPDATE emails SET subject=?, body=?, status=?, scheduled_at=?, draft_to='', draft_cc='', draft_bcc='', created_at=? WHERE id=?",
+                (subject, body, "draft" if action == "schedule" else "sent", schedule_at if action == "schedule" else None, now_iso(), draft_id),
             )
             email_id = draft_id
         else:
             cur = db.execute(
-                "INSERT INTO emails (sender_id, subject, body, status, created_at) VALUES (?,?,?,'sent',?)",
-                (user["id"], subject, body, now_iso()),
+                "INSERT INTO emails (sender_id, subject, body, status, scheduled_at, created_at) VALUES (?,?,?,?,?,?)",
+                (user["id"], subject, body, "draft" if action == "schedule" else "sent", schedule_at if action == "schedule" else None, now_iso()),
             )
             email_id = cur.lastrowid
-            db.execute("INSERT INTO sender_state (email_id) VALUES (?)", (email_id,))
+            db.execute("INSERT INTO sender_state (email_id, label) VALUES (?, ?)", (email_id, request.form.get("label", "") if request.form.get("label", "") in dict(LABELS) else ""))
         added = set()
         for kind, group in (("to", to_users), ("cc", cc_users), ("bcc", bcc_users)):
             for u in group:
@@ -598,14 +598,14 @@ def compose():
                         (email_id, att["filename"], att["stored_name"], att["size"], att["content_type"]),
                     )
         db.commit()
-        flash("Email sent.", "success")
-        return redirect(url_for("mailbox", folder="sent"))
+        flash(f"Scheduled for {schedule_at} (server time)." if action == "schedule" else "Email sent.", "success")
+        return redirect(url_for("mailbox", folder="scheduled" if action == "schedule" else "sent"))
     except ValueError as exc:
         db.rollback()
         flash(str(exc), "error")
         return render_template("compose.html", prefill={
             "to": to_raw, "cc": cc_raw, "bcc": bcc_raw, "subject": subject, "body": body,
-            "draft_id": str(draft_id or ""), "forward_from": str(forward_from or "")})
+            "draft_id": str(draft_id or ""), "forward_from": str(forward_from or ""), "schedule_at": schedule_at})
 
 
 @app.route("/mail/<int:email_id>/action", methods=["POST"])
@@ -641,7 +641,7 @@ def mail_action(email_id):
         if is_sender:
             db.execute("UPDATE sender_state SET is_deleted=1 WHERE email_id=?", (email_id,))
     else:
-        abort(400)
+        abort(400) if not extra_mail_action(db, email, rec, user, action, request.form) else None
     db.commit()
     nxt = request.form.get("next") or url_for("mailbox", folder="inbox")
     if not nxt.startswith("/"):
@@ -730,3 +730,150 @@ init_db()
 if __name__ == "__main__":
     init_db()
     app.run(host="127.0.0.1", port=int(os.environ.get("PORT", "5000")), debug=False)
+# --- Gmail-like extras: schedule send, snooze, labels, calendar ---
+LABELS = [("Work", "#1a73e8"), ("Personal", "#188038"), ("Finance", "#f9ab00"), ("Travel", "#9334e6"), ("Urgent", "#d93025")]
+EVENT_COLORS = ["#1a73e8", "#188038", "#f9ab00", "#9334e6", "#d93025", "#e8710a"]
+
+
+def ensure_feature_schema(db):
+    for table, cols in (
+        ("emails", (("scheduled_at", "TEXT"),)),
+        ("recipients", (("label", "TEXT NOT NULL DEFAULT ''"), ("snoozed_until", "TEXT"))),
+        ("sender_state", (("label", "TEXT NOT NULL DEFAULT ''"), ("snoozed_until", "TEXT"))),
+    ):
+        existing = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        for col, ddl in cols:
+            if existing and col not in existing:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS events ("
+        "id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, "
+        "description TEXT NOT NULL DEFAULT '', starts_at TEXT NOT NULL, "
+        "ends_at TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '#1a73e8', "
+        "created_at TEXT NOT NULL)"
+    )
+
+
+def feature_folder_query(folder, user_id, search, like, q):
+    likes = [like] * 4 if q else []
+    if folder == "scheduled":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "1 AS is_read, s.is_starred, 'to' AS kind, s.label AS label, '' AS snoozed_until FROM emails e "
+               "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE e.sender_id=? AND e.status='draft' AND e.scheduled_at IS NOT NULL "
+               "AND s.is_trashed=0 AND s.is_deleted=0" + search)
+        return sql + " ORDER BY e.scheduled_at ASC, e.id DESC", [user_id] + likes
+    if folder == "snoozed":
+        sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+               "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
+               "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
+               "WHERE r.user_id=? AND e.status='sent' AND r.snoozed_until>datetime('now') "
+               "AND r.is_trashed=0 AND r.is_deleted=0" + search)
+        return sql + " ORDER BY r.snoozed_until ASC, e.id DESC", [user_id] + likes
+    label = folder[6:]
+    sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
+           "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
+           "JOIN recipients r ON r.email_id=e.id JOIN users u ON u.id=e.sender_id "
+           "WHERE r.user_id=? AND r.label=? AND r.is_deleted=0" + search +
+           " UNION ALL "
+           "SELECT e.*, u.username, u.display_name, 1, s.is_starred, 'to', s.label, s.snoozed_until FROM emails e "
+           "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
+           "WHERE e.sender_id=? AND s.label=? AND s.is_deleted=0" + search)
+    params = [user_id, label] + likes + [user_id, label] + likes
+    return sql + " ORDER BY created_at DESC, id DESC", params
+
+
+def extra_mail_action(db, email, rec, user, action, form):
+    if action == "snooze" and rec:
+        until = form.get("snooze_until", "").strip().replace("T", " ")
+        if not until:
+            until = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d 09:00")
+        db.execute("UPDATE recipients SET snoozed_until=?, is_read=1 WHERE email_id=? AND user_id=?",
+                   (until, email["id"], user["id"]))
+        flash(f"Snoozed until {until} (server time).", "success")
+        return True
+    if action == "unsnooze" and rec:
+        db.execute("UPDATE recipients SET snoozed_until=NULL WHERE email_id=? AND user_id=?",
+                   (email["id"], user["id"]))
+        flash("Moved back to Inbox.", "success")
+        return True
+    if action == "label":
+        label = form.get("label", "")
+        if label and label not in dict(LABELS):
+            return False
+        if rec:
+            db.execute("UPDATE recipients SET label=? WHERE email_id=? AND user_id=?",
+                       (label, email["id"], user["id"]))
+        else:
+            db.execute("INSERT OR IGNORE INTO sender_state (email_id) VALUES (?)", (email["id"],))
+            db.execute("UPDATE sender_state SET label=? WHERE email_id=?", (label, email["id"]))
+        flash(f"Label set to {label}." if label else "Label removed.", "success")
+        return True
+    if action == "send_now" and email["sender_id"] == user["id"]:
+        db.execute("UPDATE emails SET status='sent', scheduled_at=NULL, created_at=? WHERE id=?",
+                   (now_iso(), email["id"]))
+        flash("Scheduled email sent now.", "success")
+        return True
+    if action == "cancel_schedule" and email["sender_id"] == user["id"]:
+        db.execute("UPDATE emails SET scheduled_at=NULL WHERE id=?", (email["id"],))
+        flash("Schedule cancelled; saved as draft.", "success")
+        return True
+    return False
+
+
+@app.before_request
+def process_due_scheduled():
+    try:
+        db = get_db()
+        ensure_feature_schema(db)
+        cur = db.execute(
+            "UPDATE emails SET status='sent', created_at=scheduled_at, scheduled_at=NULL "
+            "WHERE status='draft' AND scheduled_at IS NOT NULL AND scheduled_at<=datetime('now')")
+        if cur.rowcount:
+            db.commit()
+    except Exception:
+        pass
+
+
+@app.route("/calendar", methods=["GET", "POST"])
+@login_required
+def calendar():
+    user = current_user()
+    db = get_db()
+    ensure_feature_schema(db)
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        starts_at = request.form.get("starts_at", "").strip().replace("T", " ")
+        ends_at = request.form.get("ends_at", "").strip().replace("T", " ")
+        color = request.form.get("color", "#1a73e8")
+        if color not in EVENT_COLORS:
+            color = EVENT_COLORS[0]
+        if not title or not starts_at:
+            flash("Event needs a title and a start date/time.", "error")
+        else:
+            db.execute(
+                "INSERT INTO events (user_id, title, description, starts_at, ends_at, color, created_at) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (user["id"], title, request.form.get("description", "").strip(),
+                 starts_at, ends_at, color, now_iso()))
+            db.commit()
+            flash("Event added to your calendar.", "success")
+        return redirect(url_for("calendar"))
+    events = db.execute(
+        "SELECT * FROM events WHERE user_id=? ORDER BY starts_at ASC, id DESC",
+        (user["id"],)).fetchall()
+    return render_template("calendar.html", events=events, event_colors=EVENT_COLORS)
+
+
+@app.route("/calendar/<int:event_id>/delete", methods=["POST"])
+@login_required
+def calendar_delete(event_id):
+    user = current_user()
+    db = get_db()
+    ensure_feature_schema(db)
+    db.execute("DELETE FROM events WHERE id=? AND user_id=?", (event_id, user["id"]))
+    db.commit()
+    flash("Event deleted.", "success")
+    return redirect(url_for("calendar"))
+
+
