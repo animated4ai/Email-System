@@ -258,7 +258,7 @@ def folder_query(folder, user_id, q=""):
     search = ""
     search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id]
     if _fq: return _fq
-        search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)")
+    search = search
     if folder == "inbox":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
                "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
