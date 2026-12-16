@@ -1,8 +1,26 @@
-{% extends "base.html" %}{% block title %}Login{% endblock %}{% block content %}
-<div class="card"><h1>Login</h1>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Username or email</label><input name="identifier" required>
-<label>Password</label><input name="password" type="password" required>
-<button class="btn" type="submit">Login</button></form>
-<p class="muted">No account? <a href="{{ url_for('register') }}">Register</a></p></div>
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-brand">CodeBrothers <span>Mail</span></div>
+    <h1>Sign in</h1>
+    <p class="auth-subtitle">to continue to your inbox</p>
+    <form method="post" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username
+        <span class="username-field">
+          <input name="identifier" value="{{ identifier or '' }}" placeholder="Username" autocomplete="username" required autofocus>
+          <span class="domain-suffix">@{{ email_domain }}</span>
+        </span>
+      </label>
+      <p class="field-hint">Enter just your username, or your full @{{ email_domain }} address.</p>
+      <label>Password
+        <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary auth-btn" type="submit">Sign in</button>
+    </form>
+    <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create account</a></p>
+  </div>
+</div>
 {% endblock %}
