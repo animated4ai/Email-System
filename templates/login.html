@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<div class="auth-wrap mangools-auth"><div class="auth-blob blob-one" aria-hidden="true"></div><div class="auth-blob blob-two" aria-hidden="true"></div><div class="auth-blob blob-three" aria-hidden="true"></div>
+<div class="auth-wrap mangools-auth">  <div class="auth-blob blob-three" aria-hidden="true"></div>
   <div class="auth-card">
     <div class="auth-brand">CodeBrothers <span>Mail</span></div>
-    <h1>Good to see you again</h1>
+     
     <p class="auth-subtitle">Sign in to continue to your inbox.</p>
     <form method="post" class="auth-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
