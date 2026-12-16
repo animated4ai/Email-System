@@ -178,3 +178,66 @@ label { font-weight: 500; font-size: 14px; color: #3c4043; }
 
 
 
+
+/* Adjustable themes: light blue default */
+html{--bg1:#e8f2fe;--bg2:#cfe7ff;--surface:#fff;--surface2:#f0f7ff;--sidebar:#eaf3ff;--topbar:rgba(255,255,255,.94);--text:#202124;--muted:#5f6368;--primary:#0b57d0;--primary2:#4285f4;--on-primary:#fff;--accent-soft:#c2e7ff;--border:#c9dcf5;--input:#fff}
+html[data-theme="purple"]{--bg1:#f3e8ff;--bg2:#e9d5ff;--surface2:#faf5ff;--sidebar:#f7efff;--primary:#7b1fa2;--primary2:#9334e6;--accent-soft:#e9d5ff;--border:#d8b4fe}
+html[data-theme="green"]{--bg1:#e6f4ea;--bg2:#c8e6c9;--surface2:#f0f9f1;--sidebar:#eaf7ec;--primary:#137333;--primary2:#188038;--accent-soft:#ceead6;--border:#a8dab5}
+html[data-theme="pink"]{--bg1:#fce8f3;--bg2:#fbcfe8;--surface2:#fff5f9;--sidebar:#fdf0f6;--primary:#c2185b;--primary2:#e91e63;--accent-soft:#f8bbd0;--border:#f4a9c8}
+html[data-theme="dark"]{--bg1:#111827;--bg2:#202124;--surface:#202124;--surface2:#2d2e30;--sidebar:#1f2937;--topbar:rgba(32,33,36,.96);--text:#e8eaed;--muted:#bdc1c6;--primary:#8ab4f8;--primary2:#a8c7fa;--on-primary:#202124;--accent-soft:#3c4043;--border:#5f6368;--input:#2d2e30}
+body{background:linear-gradient(135deg,var(--bg1),var(--bg2));color:var(--text)}
+a{color:var(--primary)}
+.topbar{background:var(--topbar);color:var(--text);border-bottom:1px solid var(--border)}
+.brand,.userbox a,.linkbtn{color:var(--text)}.brand span{color:var(--primary)}
+.topsearch input{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.topsearch button{background:var(--primary);color:var(--on-primary)}
+.sidebar{background:var(--sidebar);border-right:1px solid var(--border);color:var(--text)}
+.sidebar nav a{color:var(--text)}.sidebar nav a:hover{background:var(--surface2)}
+.sidebar nav a.active{background:var(--accent-soft);color:var(--primary);font-weight:700}
+.compose-btn{background:var(--accent-soft);color:var(--text)}
+.badge{background:var(--primary);color:var(--on-primary)}
+.avatar{background:linear-gradient(135deg,var(--primary),var(--primary2));color:var(--on-primary)}
+.content{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.card,.auth-card{background:var(--surface);color:var(--text);border-color:var(--border)}
+.muted,small{color:var(--muted)}
+input,select,textarea{background:var(--input);color:var(--text);border-color:var(--border)}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+.btn{background:linear-gradient(135deg,var(--primary),var(--primary2));color:var(--on-primary);border:0}
+.btn.secondary{background:var(--surface);color:var(--primary);border:1px solid var(--border)}
+.page-title,.gradient-text{background:linear-gradient(90deg,var(--primary),var(--primary2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.mail-table th,.mail-table td{border-color:var(--border);color:var(--text)}
+.mail-table tr:hover{background:var(--surface2)}
+.feature-panel,.calendar-event{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.calendar-hero{background:linear-gradient(135deg,var(--primary),var(--primary2));color:var(--on-primary)}
+.theme-picker{margin-top:auto;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.theme-picker label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:8px}
+.theme-picker select{width:100%;padding:10px;border-radius:999px;font-weight:600}
+.theme-swatches{display:flex;gap:7px;margin-top:10px}.swatch{width:22px;height:22px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 1px 5px rgba(0,0,0,.25)}
+.swatch-blue{background:#7fc4ff}.swatch-purple{background:#9334e6}.swatch-green{background:#188038}.swatch-pink{background:#e91e63}.swatch-dark{background:#202124}
+/* Gmail-like compose window */
+.gmail-compose{max-width:920px;margin:8px auto;padding:0;overflow:hidden;border-radius:18px;box-shadow:0 18px 48px rgba(32,33,36,.28)}
+.compose-window-head{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);color:var(--text);padding:12px 18px;border-bottom:1px solid var(--border)}
+.compose-window-head h1{font-size:15px;font-weight:600;margin:0}.compose-window-tools{color:var(--muted);letter-spacing:2px}
+.gmail-compose>.compose-line,.gmail-compose>.field-row,.gmail-compose>.compose-body,.gmail-compose>.attach-row{margin-left:20px;margin-right:20px}
+.compose-line{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);padding:0}
+.compose-line>span{width:54px;flex:0 0 54px;color:var(--muted);font-size:14px}
+.compose-line input{flex:1;border:0;background:transparent;padding:14px 0;border-radius:0;box-shadow:none}
+.compose-line input:focus{box-shadow:none;border:0}
+.gmail-compose>.field-row{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.subject-line>span{display:none}.subject-line input{font-size:16px}
+.compose-body{display:block;border-bottom:1px solid var(--border)}
+.compose-body>span{display:none}
+.compose-body textarea{width:100%;min-height:300px;border:0;background:transparent;padding:18px 0;resize:vertical;box-shadow:none;line-height:1.55}
+.compose-body textarea:focus{box-shadow:none;border:0}
+.attach-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;color:var(--muted)}
+.attach-row>span{font-weight:600;color:var(--primary)}
+.gmail-compose .feature-panel{margin:4px 20px 16px;border-radius:14px}
+.compose-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 20px;border-top:1px solid var(--border);background:var(--surface)}
+.compose-actions .btn{border-radius:999px;padding:10px 22px;font-weight:600}
+.compose-actions .send-btn{padding-left:30px;padding-right:30px}
+@media(max-width:760px){.gmail-compose>.field-row{grid-template-columns:1fr}.gmail-compose>.compose-line,.gmail-compose>.field-row,.gmail-compose>.compose-body,.gmail-compose>.attach-row{margin-left:14px;margin-right:14px}.theme-picker{margin-top:8px}}
+
+.schedule-btn,.snooze-btn,.label-btn,.calendar-btn{background:linear-gradient(135deg,var(--primary),var(--primary2))!important;color:var(--on-primary)!important}
+.event-card{background:var(--surface);color:var(--text)}
+
+
