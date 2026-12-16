@@ -171,3 +171,10 @@ label { font-weight: 500; font-size: 14px; color: #3c4043; }
 .event-card { border-radius:14px; padding:14px 16px; margin:12px 0; box-shadow:0 3px 12px rgba(32,33,36,.12); }
 .compose-card { border-top:8px solid #4285f4; }
 .action-row { margin-top:14px; }
+
+.content{background:rgba(255,255,255,.97);border-radius:24px;margin:18px;padding:24px;flex:1;min-width:0;box-shadow:0 12px 36px rgba(32,33,36,.22)}
+.mail-table{width:100%}
+@media(max-width:760px){.content{margin:10px;padding:16px}}
+
+
+
