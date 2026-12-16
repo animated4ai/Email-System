@@ -1,11 +1,40 @@
-{% extends "base.html" %}{% block title %}Register{% endblock %}{% block content %}
-<div class="card"><h1>Create account</h1>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Username</label><input name="username" required>
-<label>Email</label><input name="email" type="email" required>
-<label>Display name</label><input name="display_name">
-<label>Password (min 8 characters)</label><input name="password" type="password" required>
-<label>Confirm password</label><input name="confirm" type="password" required>
-<button class="btn" type="submit">Register</button></form>
-<p class="muted">Already registered? <a href="{{ url_for('login') }}">Login</a></p></div>
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card wide">
+    <div class="auth-brand">CodeBrothers <span>Mail</span></div>
+    <h1>Create your account</h1>
+    <p class="auth-subtitle">Your address will be <strong>username@{{ email_domain }}</strong></p>
+    <form method="post" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field-row">
+        <label>First name
+          <input name="first_name" value="{{ form.first_name }}" placeholder="First name" autocomplete="given-name" required autofocus>
+        </label>
+        <label>Last name
+          <input name="last_name" value="{{ form.last_name }}" placeholder="Last name" autocomplete="family-name" required>
+        </label>
+      </div>
+      <label>Username
+        <span class="username-field">
+          <input name="username" value="{{ form.username }}" placeholder="Username" autocomplete="username" required>
+          <span class="domain-suffix">@{{ email_domain }}</span>
+        </span>
+      </label>
+      <p class="field-hint">3-32 characters: letters, numbers, dots, underscores and hyphens.</p>
+      <div class="field-row">
+        <label>Password
+          <input name="password" type="password" placeholder="Password" autocomplete="new-password" required>
+        </label>
+        <label>Confirm
+          <input name="confirm" type="password" placeholder="Confirm" autocomplete="new-password" required>
+        </label>
+      </div>
+      <p class="field-hint">Use at least 8 characters.</p>
+      <button class="btn primary auth-btn" type="submit">Create account</button>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+  </div>
+</div>
 {% endblock %}
