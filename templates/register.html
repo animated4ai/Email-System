@@ -1,40 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Create account{% endblock %}
 {% block content %}
-<div class="auth-wrap">
+<div class="auth-wrap mangools-auth"><div class="auth-blob blob-one" aria-hidden="true"></div><div class="auth-blob blob-two" aria-hidden="true"></div><div class="auth-blob blob-three" aria-hidden="true"></div>
   <div class="auth-card wide">
     <div class="auth-brand">CodeBrothers <span>Mail</span></div>
-    <h1>Create your account</h1>
+    <h1>Create account</h1>
     <p class="auth-subtitle">Your address will be <strong>username@{{ email_domain }}</strong></p>
     <form method="post" class="auth-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="field-row">
-        <label>First name
-          <input name="first_name" value="{{ form.first_name }}" placeholder="First name" autocomplete="given-name" required autofocus>
+        <label class="auth-field"><span>First name</span>
+          <span class="input-icon-wrap"><span class="input-icon" aria-hidden="true">👤</span><input name="first_name" value="{{ form.first_name }}" placeholder="First name" autocomplete="given-name" required autofocus></span>
         </label>
-        <label>Last name
-          <input name="last_name" value="{{ form.last_name }}" placeholder="Last name" autocomplete="family-name" required>
+        <label class="auth-field"><span>Last name</span>
+          <span class="input-icon-wrap"><span class="input-icon" aria-hidden="true">👤</span><input name="last_name" value="{{ form.last_name }}" placeholder="Last name" autocomplete="family-name" required></span>
         </label>
       </div>
-      <label>Username
-        <span class="username-field">
+      <label class="auth-field"><span>Username</span>
+        <span class="username-field icon-field"><span class="input-icon" aria-hidden="true">@</span>
           <input name="username" value="{{ form.username }}" placeholder="Username" autocomplete="username" required>
           <span class="domain-suffix">@{{ email_domain }}</span>
         </span>
       </label>
       <p class="field-hint">3-32 characters: letters, numbers, dots, underscores and hyphens.</p>
       <div class="field-row">
-        <label>Password
-          <input name="password" type="password" placeholder="Password" autocomplete="new-password" required>
+        <label class="auth-field"><span>Password</span>
+          <span class="input-icon-wrap"><span class="input-icon" aria-hidden="true">🔒</span><input name="password" type="password" placeholder="Password" autocomplete="new-password" required></span>
         </label>
-        <label>Confirm
-          <input name="confirm" type="password" placeholder="Confirm" autocomplete="new-password" required>
+        <label class="auth-field"><span>Confirm</span>
+          <span class="input-icon-wrap"><span class="input-icon" aria-hidden="true">🔒</span><input name="confirm" type="password" placeholder="Confirm" autocomplete="new-password" required></span>
         </label>
       </div>
       <p class="field-hint">Use at least 8 characters.</p>
       <button class="btn primary auth-btn" type="submit">Create account</button>
     </form>
-    <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+    <p class="auth-switch">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p><div class="auth-links"><a href="{{ url_for('login') }}">Login</a><span aria-hidden="true">·</span><a href="/">Home</a></div>
   </div>
 </div>
 {% endblock %}
