@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block content %}
+<div class="calendar-hero">
+  <h1>Calendar</h1>
+  <p>Plan colourful events next to your mail.</p>
+</div>
+<div class="feature-grid">
+  <form method="post" class="card calendar-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>Add event</h2>
+    <label>Title<input name="title" placeholder="Team meeting" required></label>
+    <label>Description<textarea name="description" rows="3" placeholder="Notes, location, link…"></textarea></label>
+    <div class="field-row">
+      <label>Starts<input type="datetime-local" name="starts_at" required></label>
+      <label>Ends<input type="datetime-local" name="ends_at"></label>
+    </div>
+    <label>Colour
+      <select name="color">
+        {% for color in event_colors %}<option value="{{ color }}">{{ color }}</option>{% endfor %}
+      </select>
+    </label>
+    <div class="label-legend">{% for color in event_colors %}<span class="dot big" style="background:{{ color }}"></span>{% endfor %}</div>
+    <button class="btn calendar-btn" type="submit">Add event</button>
+  </form>
+  <section class="card">
+    <h2>Your events</h2>
+    {% for ev in events %}
+    <article class="event-card" style="border-left:8px solid {{ ev.color }}; background:linear-gradient(90deg, {{ ev.color }}22, #ffffff)">
+      <strong>{{ ev.title }}</strong>
+      <div class="muted">{{ ev.starts_at }}{% if ev.ends_at %} → {{ ev.ends_at }}{% endif %}</div>
+      {% if ev.description %}<p>{{ ev.description }}</p>{% endif %}
+      <form method="post" action="{{ url_for('calendar_delete', event_id=ev.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn danger small-btn" type="submit">Delete</button>
+      </form>
+    </article>
+    {% else %}
+    <p class="muted">No events yet. Add your first colourful event.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}
