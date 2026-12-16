@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Compose{% endblock %}
 {% block content %}
-<h1 class="page-title gradient-text">Compose</h1>
-<form method="post" enctype="multipart/form-data" class="card compose-card">
+ 
+<form method="post" enctype="multipart/form-data" class="card compose-card gmail-compose"><div class="compose-window-head"><h1>New Message</h1><span class="compose-window-tools" aria-hidden="true">— &nbsp; ⤢ &nbsp; ×</span></div>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="draft_id" value="{{ prefill.draft_id|default('') }}">
   <input type="hidden" name="forward_from" value="{{ prefill.forward_from|default('') }}">
-  <label>To (usernames or emails, comma separated)<input name="to" value="{{ prefill.to }}"></label>
+  <label class="compose-line"><span>To</span><input name="to" value="{{ prefill.to }}" placeholder="Recipients (usernames or emails, comma separated)" autocomplete="off"></label>
   <div class="field-row">
-    <label>CC<input name="cc" value="{{ prefill.cc }}"></label>
-    <label>BCC<input name="bcc" value="{{ prefill.bcc }}"></label>
+    <label class="compose-line"><span>Cc</span><input name="cc" value="{{ prefill.cc }}" placeholder="Cc" autocomplete="off"></label>
+    <label class="compose-line"><span>Bcc</span><input name="bcc" value="{{ prefill.bcc }}" placeholder="Bcc" autocomplete="off"></label>
   </div>
-  <label>Subject<input name="subject" value="{{ prefill.subject }}"></label>
-  <label>Message<textarea name="body" rows="12">{{ prefill.body }}</textarea></label>
-  <label>Attachments (max 5 files, 10 MB each)<input name="attachments" type="file" multiple></label>
+  <label class="compose-line subject-line"><span>Subject</span><input name="subject" value="{{ prefill.subject }}" placeholder="Subject" autocomplete="off"></label>
+  <label class="compose-body"><span>Message</span><textarea name="body" rows="12" placeholder="Write your message…">{{ prefill.body }}</textarea></label>
+  <label class="attach-row"><span>Attach files</span><small>Max 5 files, 10 MB each</small><input name="attachments" type="file" multiple></label>
   <div class="feature-panel schedule-panel">
     <strong>Schedule send</strong>
     <span class="muted">Pick a future date/time (server time). It will wait in the Scheduled folder, then send automatically.</span>
@@ -30,8 +30,8 @@
       {% for name, color in labels %}<span class="label-chip" style="background:{{ color }}">{{ name }}</span>{% endfor %}
     </div>
   </div>
-  <div class="row action-row">
-    <button class="btn" name="action" value="send" type="submit">Send</button>
+  <div class="row action-row compose-actions">
+    <button class="btn send-btn" name="action" value="send" type="submit">Send</button>
     <button class="btn schedule-btn" name="action" value="schedule" type="submit">Schedule send</button>
     <button class="btn secondary" name="action" value="draft" type="submit">Save draft</button>
   </div>
