@@ -38,7 +38,7 @@ ALLOWED_EXTENSIONS = {
     "doc", "docx", "xls", "xlsx", "ppt", "pptx",
     "csv", "zip", "md", "mp3", "mp4",
 }
-PAGE_SIZE = 20
+EMAIL_DOMAIN = "codebrothers.pvf.cc"; PAGE_SIZE = 20
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("EMAIL_SYSTEM_SECRET", "dev-only-change-me")
@@ -71,7 +71,7 @@ def close_db(_exc):
 
 def init_db():
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    db = sqlite3.connect(DATABASE)
+    db = sqlite3.connect(DATABASE); _cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}; [db.execute(f"ALTER TABLE users ADD COLUMN {c} TEXT NOT NULL DEFAULT ''") for c in ("first_name", "last_name") if _cols and c not in _cols]
     db.executescript(
         """
         CREATE TABLE IF NOT EXISTS users (
@@ -79,7 +79,7 @@ def init_db():
             username TEXT NOT NULL UNIQUE COLLATE NOCASE,
             email TEXT NOT NULL UNIQUE COLLATE NOCASE,
             password_hash TEXT NOT NULL,
-            display_name TEXT NOT NULL DEFAULT '',
+            display_name TEXT NOT NULL DEFAULT '', first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '',
             signature TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         );
@@ -179,7 +179,7 @@ def inject_globals():
             "WHERE e.sender_id=? AND e.status='draft' AND s.is_trashed=0 AND s.is_deleted=0",
             (user["id"],),
         ).fetchone()["c"]
-    return {"csrf_token": csrf_token, "current_user": user, "counts": counts}
+    return {"csrf_token": csrf_token, "current_user": user, "counts": counts, "email_domain": EMAIL_DOMAIN}
 
 
 @app.before_request
@@ -331,15 +331,15 @@ def index():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip()
-        display = request.form.get("display_name", "").strip()
+        username = request.form.get("username", "").strip().removesuffix("@" + EMAIL_DOMAIN)
+        first_name = request.form.get("first_name", "").strip()
+        last_name = request.form.get("last_name", "").strip()
         password = request.form.get("password", "")
-        confirm = request.form.get("confirm", "")
+        confirm = request.form.get("confirm", ""); display = " ".join(p for p in (first_name, last_name) if p) or request.form.get("display_name", "").strip(); email = f"{username}@{EMAIL_DOMAIN}"
         if not USERNAME_RE.match(username):
             flash("Username must be 3-32 characters: letters, numbers, . _ -", "error")
-        elif not EMAIL_RE.match(email):
-            flash("Enter a valid email address.", "error")
+        elif not display:
+            flash("Enter your first and last name.", "error")
         elif len(password) < 8:
             flash("Password must be at least 8 characters.", "error")
         elif password != confirm:
@@ -351,22 +351,22 @@ def register():
                 (username, email),
             ).fetchone()
             if exists:
-                flash("Username or email is already registered.", "error")
+                flash("That username is already taken. Try another.", "error")
             else:
                 db.execute(
-                    "INSERT INTO users (username, email, password_hash, display_name, created_at) VALUES (?,?,?,?,?)",
-                    (username, email, generate_password_hash(password), display or username, now_iso()),
+                    "INSERT INTO users (username, email, password_hash, display_name, first_name, last_name, created_at) VALUES (?,?,?,?,?,?,?)",
+                    (username, email, generate_password_hash(password), display or username, first_name or display, last_name, now_iso()),
                 )
                 db.commit()
-                flash("Account created. Please log in.", "success")
+                flash(f"Account created. Sign in as {email}.", "success")
                 return redirect(url_for("login"))
-    return render_template("register.html")
+    return render_template("register.html", form={"first_name": request.form.get("first_name", ""), "last_name": request.form.get("last_name", ""), "username": request.form.get("username", "")})
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        ident = request.form.get("identifier", "").strip()
+        ident = request.form.get("identifier", "").strip().removesuffix("@" + EMAIL_DOMAIN)
         password = request.form.get("password", "")
         user = get_db().execute(
             "SELECT * FROM users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE",
@@ -377,8 +377,8 @@ def login():
             session["user_id"] = user["id"]
             csrf_token()
             return redirect(url_for("mailbox", folder="inbox"))
-        flash("Invalid username/email or password.", "error")
-    return render_template("login.html")
+        flash("Invalid username or password.", "error")
+    return render_template("login.html", identifier=request.form.get("identifier", ""))
 
 
 @app.route("/logout", methods=["POST"])
