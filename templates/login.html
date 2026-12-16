@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block content %}
-<div class="auth-wrap">
+<div class="auth-wrap mangools-auth"><div class="auth-blob blob-one" aria-hidden="true"></div><div class="auth-blob blob-two" aria-hidden="true"></div><div class="auth-blob blob-three" aria-hidden="true"></div>
   <div class="auth-card">
     <div class="auth-brand">CodeBrothers <span>Mail</span></div>
-    <h1>Sign in</h1>
-    <p class="auth-subtitle">to continue to your inbox</p>
+    <h1>Good to see you again</h1>
+    <p class="auth-subtitle">Sign in to continue to your inbox.</p>
     <form method="post" class="auth-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Username
-        <span class="username-field">
+      <label class="auth-field"><span>Username</span>
+        <span class="username-field icon-field"><span class="input-icon" aria-hidden="true">@</span>
           <input name="identifier" value="{{ identifier or '' }}" placeholder="Username" autocomplete="username" required autofocus>
           <span class="domain-suffix">@{{ email_domain }}</span>
         </span>
       </label>
       <p class="field-hint">Enter just your username, or your full @{{ email_domain }} address.</p>
-      <label>Password
-        <input name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+      <label class="auth-field"><span>Password</span>
+        <span class="input-icon-wrap"><span class="input-icon" aria-hidden="true">🔒</span><input name="password" type="password" placeholder="Password" autocomplete="current-password" required></span>
       </label>
-      <button class="btn primary auth-btn" type="submit">Sign in</button>
+      <button class="btn primary auth-btn" type="submit">Log in</button>
     </form>
-    <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create account</a></p>
+    <p class="auth-switch">New here? <a href="{{ url_for('register') }}">Create account</a></p><div class="auth-links"><a href="{{ url_for('register') }}">Register</a><span aria-hidden="true">·</span><a href="/">Home</a></div>
   </div>
 </div>
 {% endblock %}
