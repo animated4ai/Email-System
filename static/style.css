@@ -132,3 +132,42 @@ label { font-weight: 500; font-size: 14px; color: #3c4043; }
   .auth-card { padding: 34px 24px 28px; border-radius: 22px; }
   .auth-wrap, .authwrap { padding-top: 28px; }
 }
+
+
+} /* Gmail-like colourful features: schedule, snooze, labels, calendar */
+.page-title { margin: 4px 0 14px; font-size: 32px; }
+.gradient-text { background: linear-gradient(90deg,#4285f4,#9b72cb,#d96570,#f9ab00); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.brand span { color:#ffe082; }
+.avatar { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; color:#fff; font-weight:700; background:linear-gradient(135deg,#4285f4,#d96570); }
+.avatar.small { width:26px; height:26px; font-size:13px; vertical-align:middle; }
+.dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:10px; background:#5f6368; }
+.dot.big { width:18px; height:18px; }
+.dot.blue{background:#1a73e8}.dot.amber{background:#f9ab00}.dot.purple{background:#9334e6}.dot.green{background:#188038}.dot.pink{background:#d81b60}.dot.orange{background:#e8710a}.dot.teal{background:#00897b}.dot.red{background:#d93025}
+.side-section { margin:8px 14px 2px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#5f6368; }
+.badge.purple-bg,.purple-bg{background:#9334e6!important;color:#fff}
+.badge.pink-bg,.pink-bg{background:#d81b60!important;color:#fff}
+.badge.orange-bg,.orange-bg{background:#e8710a!important;color:#fff}
+.feature-panel { border-radius:16px; padding:16px; margin:16px 0; display:flex; flex-direction:column; gap:10px; box-shadow:0 4px 16px rgba(32,33,36,.14); }
+.schedule-panel { background:linear-gradient(135deg,#fce4ec,#e3f2fd); border:2px solid #d81b60; }
+.snooze-panel { background:linear-gradient(135deg,#ede7f6,#e3f2fd); border:2px solid #9334e6; }
+.label-panel { background:linear-gradient(135deg,#fff8e1,#e8f5e9); border:2px solid #f9ab00; }
+.feature-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin:16px 0; }
+.label-chip { display:inline-block; color:#fff; border-radius:999px; padding:2px 10px; font-size:12px; font-weight:700; margin-left:8px; }
+.label-legend { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.label-legend .label-chip { margin-left:0; }
+.schedule-btn { background:linear-gradient(90deg,#d81b60,#9334e6)!important; }
+.snooze-btn { background:linear-gradient(90deg,#9334e6,#4285f4)!important; }
+.label-btn { background:linear-gradient(90deg,#f9ab00,#e8710a)!important; }
+.calendar-btn { background:linear-gradient(90deg,#4285f4,#9334e6,#d96570)!important; }
+.small-btn { padding:6px 12px; font-size:13px; }
+.row-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.label-select { width:auto; margin:0; padding:6px; }
+.search-row input { flex:1; margin:0; }
+.mail-table tr:hover td { background:#f8f9ff; }
+.star-cell { color:#f9ab00; font-size:18px; }
+.calendar-hero { border-radius:22px; padding:26px; color:#fff; margin-bottom:18px; background:linear-gradient(135deg,#4285f4,#9b72cb 45%,#d96570 80%,#f9ab00); box-shadow:0 12px 32px rgba(32,33,36,.28); }
+.calendar-hero h1 { margin:0 0 6px; font-size:38px; }
+.calendar-hero p { margin:0; opacity:.95; }
+.event-card { border-radius:14px; padding:14px 16px; margin:12px 0; box-shadow:0 3px 12px rgba(32,33,36,.12); }
+.compose-card { border-top:8px solid #4285f4; }
+.action-row { margin-top:14px; }
