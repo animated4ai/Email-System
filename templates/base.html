@@ -9,7 +9,7 @@
 <body>
 {% if current_user %}
 <header class="topbar">
-  <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">✉ Email System</a>
+  <a class="brand" href="{{ url_for('mailbox', folder='inbox') }}">CodeBrothers Mail</a>
   <form class="topsearch" method="get" action="{{ url_for('mailbox', folder='inbox') }}">
     <input name="q" placeholder="Search mail…" value="{{ q|default('') }}">
     <button type="submit">Search</button>
