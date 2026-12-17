@@ -284,7 +284,7 @@ def folder_query(folder, user_id, q=""):
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND e.status='sent' AND s.is_starred=1 AND s.is_trashed=0 AND s.is_deleted=0" + search)
         search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
-        return sql + " ORDER BY created_at DESC, id DESC", params
+        return sql + " ORDER BY 4 DESC, 1 DESC", params
     elif folder == "trash":
         sql = ("SELECT e.*, u.username AS sender_name, u.display_name AS sender_display, "
                "r.is_read, r.is_starred, r.kind, r.label AS label, r.snoozed_until AS snoozed_until FROM emails e "
@@ -295,7 +295,7 @@ def folder_query(folder, user_id, q=""):
                "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
                "WHERE e.sender_id=? AND s.is_trashed=1 AND s.is_deleted=0" + search)
         search = (" AND (e.subject LIKE ? OR e.body LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)") if q else ""; _fq = feature_folder_query(folder, user_id, search, like, q) if folder in ("scheduled", "snoozed", "all") or folder.startswith("label-") else None; params = [user_id] + ([like] * 4 if q else []) + [user_id] + ([like] * 4 if q else [])
-        return sql + " ORDER BY created_at DESC, id DESC", params
+        return sql + " ORDER BY 4 DESC, 1 DESC", params
     else:
         abort(404)
     if q:
@@ -351,7 +351,7 @@ def register():
                 (username, email),
             ).fetchone()
             if exists:
-                flash("That username is already taken. Try another.", "error")
+                flash("That username is already registered. Try another.", "error")
             else:
                 db.execute(
                     "INSERT INTO users (username, email, password_hash, display_name, first_name, last_name, created_at) VALUES (?,?,?,?,?,?,?)",
@@ -780,7 +780,7 @@ def feature_folder_query(folder, user_id, search, like, q):
            "JOIN sender_state s ON s.email_id=e.id JOIN users u ON u.id=e.sender_id "
            "WHERE e.sender_id=? AND s.label LIKE ? AND s.is_deleted=0" + search)
     params = [user_id, label] + likes + [user_id, label] + likes
-    return sql + " ORDER BY created_at DESC, id DESC", params
+    return sql + " ORDER BY 4 DESC, 1 DESC", params
 
 
 def extra_mail_action(db, email, rec, user, action, form):
@@ -957,7 +957,7 @@ def folder_query(folder, user_id, q=""):
         sql = (
             recipient_select + recipient_where + search
             + " UNION " + sender_select + sender_where + search
-            + " ORDER BY created_at DESC, id DESC"
+            + " ORDER BY 4 DESC, 1 DESC"
         )
         return sql, recipient_params + search_params + sender_params + search_params
 
