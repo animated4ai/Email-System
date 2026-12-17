@@ -933,7 +933,7 @@ def folder_query(folder, user_id, q=""):
         "1 AS is_read, COALESCE(ss.is_starred, 0) AS is_starred, "
         "COALESCE(ss.label, '') AS label, NULL AS snoozed_until "
         "FROM emails e JOIN users su ON su.id = e.sender_id "
-        "LEFT JOIN sender_state ss ON ss.email_id = e.id AND ss.user_id = e.sender_id "
+        "LEFT JOIN sender_state ss ON ss.email_id = e.id "
     )
     inbox_where = (
         "WHERE r.user_id = ? AND r.is_trashed = 0 AND r.is_deleted = 0 "
@@ -1086,8 +1086,8 @@ def _gmail_mailbox(folder):
         page=page,
         has_next=page * per_page < total,
         total=total,
-        labels=LABELS,
-        label_colors=LABELS,
+        labels=dict(LABELS),
+        label_colors=dict(LABELS),
     )
 
 
