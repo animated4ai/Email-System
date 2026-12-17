@@ -35,6 +35,142 @@ a:hover { text-decoration: underline; }
 .inline { display: inline; }
 .linkbtn { background: none; border: 0; color: #fff; cursor: pointer; font-size: 15px; }
 
+
+/* ===== Gmail mobile drawer + main mailbox (screenshot style) ===== */
+body { background: #f6f8fc; background-attachment: initial; font-family: Roboto, "Segoe UI", Arial, sans-serif; }
+.topbar.gmail-topbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; padding: 8px 16px; color: #202124; background: #f6f8fc; backdrop-filter: none; border-bottom: 0; }
+.menu-toggle { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 44px; height: 44px; flex: 0 0 auto; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.menu-toggle:hover, .menu-toggle:focus-visible { background: #e9eef6; outline: none; }
+.menu-toggle span { display: block; width: 18px; height: 2px; border-radius: 2px; background: #444746; }
+.gmail-topbar .brand { color: #5f6368; font-size: 21px; font-weight: 500; white-space: nowrap; }
+.gmail-topbar .brand span { color: #d93025; font-weight: 600; }
+.gmail-topbar .topsearch { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; max-width: 760px; height: 48px; margin: 0 auto; padding: 0 8px; background: #e9eef6; border-radius: 999px; }
+.gmail-topbar .topsearch:focus-within { background: #fff; box-shadow: 0 1px 6px rgba(32,33,36,.28); }
+.gmail-topbar .topsearch input { flex: 1; min-width: 0; margin: 0; padding: 10px 4px; border: 0; background: transparent; font-size: 16px; color: #202124; outline: none; }
+.gmail-topbar .topsearch .search-btn { display: inline-flex; padding: 8px; border: 0; border-radius: 50%; background: transparent; color: #444746; cursor: pointer; }
+.gmail-topbar .topsearch .search-btn:hover { background: rgba(68,71,70,.1); }
+.nav-icon { width: 24px; height: 24px; flex: 0 0 auto; }
+.gmail-topbar .userbox { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 14px; }
+.gmail-topbar .userbox a, .gmail-topbar .linkbtn { color: #444746; }
+.gmail-topbar .avatar { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: #7b1fa2; color: #fff; font-weight: 600; }
+.gmail-topbar .userbox-text { line-height: 1.2; }
+.gmail-topbar .userbox-text small { color: #5f6368; }
+.layout.gmail-layout { display: flex; align-items: flex-start; max-width: none; margin: 0; padding: 0; }
+.sidebar.gmail-drawer { position: sticky; top: 60px; width: 280px; flex: 0 0 280px; height: calc(100vh - 60px); overflow-y: auto; padding: 8px 0 24px; background: #f6f8fc; border: 0; border-radius: 0; box-shadow: none; }
+body:not(.nav-open) .sidebar.gmail-drawer { display: none; }
+.drawer-brand { display: none; padding: 22px 28px 10px; font-size: 27px; font-weight: 500; letter-spacing: .2px; color: #d93025; }
+.drawer-brand span { color: #5f6368; }
+.compose-btn { display: inline-flex; align-items: center; gap: 12px; margin: 8px 0 16px 12px; padding: 16px 22px; border-radius: 16px; background: #c2e7ff; color: #001d35; font-weight: 600; text-decoration: none; box-shadow: 0 1px 3px rgba(60,64,67,.25); }
+.compose-btn:hover { text-decoration: none; box-shadow: 0 2px 6px rgba(60,64,67,.3); }
+.drawer-nav { display: flex; flex-direction: column; }
+.gmail-drawer .nav-item { display: flex; align-items: center; gap: 18px; min-height: 44px; margin: 1px 12px 1px 0; padding: 6px 18px 6px 26px; border: 0; border-radius: 0 999px 999px 0; background: transparent; color: #202124; font-size: 15px; font-weight: 500; line-height: 1.25; text-align: left; text-decoration: none; cursor: pointer; font-family: inherit; }
+.gmail-drawer .nav-item:hover { background: #e9eef6; text-decoration: none; }
+.gmail-drawer .nav-item.active { background: #c2e7ff; color: #001d35; font-weight: 700; }
+.gmail-drawer .nav-label { flex: 1; min-width: 0; }
+.gmail-drawer .nav-count { margin-left: auto; font-size: 13px; font-weight: 700; color: #202124; }
+.nav-divider { margin: 10px 0; border-top: 1px solid #dadce0; }
+.theme-row { cursor: default; }
+.theme-picker { margin-left: auto; }
+.theme-picker select { max-width: 124px; padding: 6px 8px; border: 1px solid #dadce0; border-radius: 999px; background: #fff; color: #202124; font-size: 13px; }
+.drawer-footer { margin-top: 14px; padding-top: 6px; border-top: 1px solid #e8eaed; }
+.labels-details summary { padding: 10px 26px; color: #444746; font-size: 14px; font-weight: 600; cursor: pointer; }
+.gmail-drawer .label-item { min-height: 38px; font-size: 14px; }
+.label-dot { width: 12px; height: 12px; flex: 0 0 auto; border-radius: 3px; background: #5f6368; }
+.drawer-logout { margin: 0; }
+.gmail-drawer .logout-item { width: calc(100% - 12px); }
+.nav-overlay { display: none; }
+.gmail-content { flex: 1; min-width: 0; padding: 0 16px 28px 4px; }
+.gmail-mailbox { background: #fff; border-radius: 20px; box-shadow: 0 1px 3px rgba(60,64,67,.12); overflow: visible; }
+.mailbox-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 16px 20px 8px; }
+.mailbox-title { margin: 0; font-size: 20px; font-weight: 600; color: #202124; }
+.mailbox-count { margin: 0; color: #5f6368; font-size: 13px; }
+.category-tabs { display: flex; border-bottom: 1px solid #e8eaed; }
+.category-tab { flex: 1; display: flex; align-items: center; gap: 10px; padding: 15px 18px; border-bottom: 3px solid transparent; color: #444746; font-size: 14px; font-weight: 600; text-decoration: none; }
+.category-tab:hover { background: #f0f4f9; text-decoration: none; }
+.category-tab.active { color: #0b57d0; border-bottom-color: #0b57d0; }
+.tab-count { padding: 1px 8px; border-radius: 999px; background: #c2e7ff; color: #001d35; font-size: 12px; font-weight: 700; }
+.gmail-mailbox .feature-panel { margin: 14px 20px; }
+.mail-list { display: flex; flex-direction: column; }
+.mail-row { display: flex; align-items: flex-start; gap: 14px; padding: 13px 18px; border-bottom: 1px solid #e8eaed; background: #f2f6fc; }
+.mail-row.unread { background: #fff; }
+.mail-row:hover { box-shadow: inset 0 -1px 0 #dadce0, 0 2px 6px rgba(60,64,67,.18); position: relative; z-index: 2; }
+.mail-avatar { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex: 0 0 auto; border-radius: 50%; color: #fff; font-size: 18px; font-weight: 600; }
+.avatar-c0 { background: #7b1fa2; } .avatar-c1 { background: #00897b; } .avatar-c2 { background: #e65100; }
+.avatar-c3 { background: #1565c0; } .avatar-c4 { background: #ad1457; } .avatar-c5 { background: #558b2f; }
+.mail-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: #202124; text-decoration: none; }
+.mail-main:hover { text-decoration: none; }
+.mail-sender { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-row.unread .mail-sender, .mail-row.unread .mail-subject { font-weight: 700; }
+.draft-tag { color: #d93025; font-weight: 600; }
+.mail-subject { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mail-snippet { color: #5f6368; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.label-chip { display: inline-block; padding: 1px 7px; border-radius: 4px; color: #fff; font-size: 11px; font-weight: 600; vertical-align: 1px; }
+.mail-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: 0 0 auto; }
+.mail-date { color: #5f6368; font-size: 13px; white-space: nowrap; }
+.mail-row.unread .mail-date { color: #202124; font-weight: 700; }
+.mail-actions { display: flex; align-items: center; gap: 2px; }
+.star-btn { padding: 4px 6px; border: 0; background: transparent; color: #80868b; font-size: 21px; line-height: 1; cursor: pointer; }
+.star-btn.starred { color: #f9ab00; }
+.row-menu { position: relative; }
+.row-menu summary { padding: 4px 8px; border-radius: 50%; color: #5f6368; font-size: 18px; line-height: 1; list-style: none; cursor: pointer; }
+.row-menu summary::-webkit-details-marker { display: none; }
+.row-menu summary:hover { background: #e9eef6; }
+.row-menu-panel { position: absolute; right: 0; top: 34px; z-index: 40; display: flex; flex-direction: column; gap: 8px; min-width: 190px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(60,64,67,.32); }
+.row-menu-panel .btn { width: 100%; }
+.row-label-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #444746; }
+.empty-mail { padding: 72px 20px; text-align: center; color: #444746; }
+.empty-mail-icon { font-size: 54px; color: #bdc1c6; }
+.empty-mail p { margin: 8px 0; font-size: 16px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 18px; font-size: 14px; }
+.mobile-compose, .mobile-bottom-nav { display: none; }
+@media (max-width: 1100px) { .gmail-topbar .userbox-text, .gmail-topbar .userbox-link { display: none; } }
+@media (max-width: 900px) {
+  body { background: #fff; }
+  .topbar.gmail-topbar { padding: 10px 12px; background: #fff; }
+  .gmail-topbar .brand { display: none; }
+  .gmail-topbar .topsearch { max-width: none; margin: 0; }
+  .layout.gmail-layout { display: block; }
+  .sidebar.gmail-drawer { display: block !important; position: fixed; top: 0; left: 0; bottom: 0; z-index: 70; width: min(86vw, 360px); height: 100dvh; padding: 6px 0 28px; background: #fff; border-radius: 0 18px 18px 0; box-shadow: 4px 0 24px rgba(32,33,36,.28); transform: translateX(-106%); transition: transform .24s ease; }
+  body.nav-open .sidebar.gmail-drawer { transform: translateX(0); }
+  .nav-overlay { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(32,33,36,.55); opacity: 0; pointer-events: none; transition: opacity .24s ease; }
+  body.nav-open .nav-overlay { opacity: 1; pointer-events: auto; }
+  .drawer-brand { display: block; }
+  .compose-btn { display: none; }
+  .gmail-drawer .nav-item { min-height: 52px; margin: 2px 12px; padding: 8px 18px 8px 22px; border-radius: 999px; font-size: 16px; }
+  .gmail-drawer .nav-count { font-size: 14px; }
+  .gmail-content { padding: 0 0 104px; }
+  .gmail-mailbox { border-radius: 0; box-shadow: none; }
+  .mailbox-head { padding: 14px 18px 6px; }
+  .mailbox-title { font-size: 18px; }
+  .category-tabs { display: none; }
+  .mail-row { padding: 14px 16px; }
+  .mail-avatar { width: 44px; height: 44px; }
+  .mobile-compose { position: fixed; right: 18px; bottom: 86px; z-index: 45; display: inline-flex; align-items: center; gap: 10px; padding: 15px 20px; border-radius: 16px; background: #c2e7ff; color: #001d35; font-weight: 600; text-decoration: none; box-shadow: 0 4px 14px rgba(60,64,67,.35); }
+  .mobile-compose:hover { text-decoration: none; }
+  .mobile-compose .nav-icon { width: 22px; height: 22px; }
+  .mobile-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 44; display: flex; height: 66px; background: #f0f4f9; border-top: 1px solid #e8eaed; }
+  .bottom-nav-item { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #444746; font-size: 12px; font-weight: 600; text-decoration: none; }
+  .bottom-nav-item:hover { text-decoration: none; }
+  .bottom-nav-item .nav-icon { width: 24px; height: 24px; padding: 3px 16px; border-radius: 999px; box-sizing: content-box; }
+  .bottom-nav-item.active .nav-icon { background: #c2e7ff; color: #001d35; }
+  .bottom-badge { position: absolute; top: 5px; right: calc(50% - 34px); padding: 1px 6px; border-radius: 999px; background: #b3261e; color: #fff; font-size: 11px; font-weight: 700; }
+}
+html[data-theme="dark"] body { background: #131314; }
+html[data-theme="dark"] .topbar.gmail-topbar, html[data-theme="dark"] .sidebar.gmail-drawer { background: #131314; color: #e3e3e3; }
+html[data-theme="dark"] .gmail-topbar .topsearch { background: #282a2c; }
+html[data-theme="dark"] .gmail-topbar .topsearch input { color: #e3e3e3; }
+html[data-theme="dark"] .menu-toggle span { background: #c4c7c5; }
+html[data-theme="dark"] .gmail-drawer .nav-item { color: #e3e3e3; }
+html[data-theme="dark"] .gmail-drawer .nav-item:hover { background: #282a2c; }
+html[data-theme="dark"] .gmail-drawer .nav-item.active { background: #004a77; color: #c2e7ff; }
+html[data-theme="dark"] .gmail-drawer .nav-count { color: inherit; }
+html[data-theme="dark"] .gmail-mailbox { background: #1e1f20; }
+html[data-theme="dark"] .mail-row { background: #282a2c; border-bottom-color: #3c4043; }
+html[data-theme="dark"] .mail-row.unread { background: #1e1f20; }
+html[data-theme="dark"] .mail-main, html[data-theme="dark"] .mailbox-title { color: #e3e3e3; }
+html[data-theme="dark"] .mail-snippet, html[data-theme="dark"] .mail-date, html[data-theme="dark"] .mailbox-count { color: #c4c7c5; }
+@media (max-width: 900px) { html[data-theme="dark"] .sidebar.gmail-drawer, html[data-theme="dark"] body { background: #1e1f20; } html[data-theme="dark"] .mobile-bottom-nav { background: #282a2c; border-top-color: #3c4043; } }
+
 /* Mail layout */
 .layout { display: flex; min-height: calc(100vh - 53px); }
 .sidebar {
@@ -313,3 +449,24 @@ input,select,textarea{font-size:16px}.calendar-hero{padding:20px}.event-card{wid
 .mangools-auth .blob-three{background:linear-gradient(135deg,#bae6fd,#7dd3fc);opacity:.58}
 .mangools-auth .auth-card{border-color:#c9dcf5;box-shadow:0 24px 70px rgba(11,87,208,.16),0 8px 28px rgba(56,189,248,.14)}
 .mangools-auth .auth-subtitle{margin-top:2px}
+
+
+/* Gmail overrides (must stay last) */
+body .menu-toggle { display: inline-flex; }
+body .layout.gmail-layout { display: flex; max-width: none; margin: 0; padding: 0; gap: 0; }
+body .sidebar.gmail-drawer { width: 280px; min-width: 0; padding: 8px 0 24px; background: #f6f8fc; border-radius: 0; box-shadow: none; }
+body .gmail-drawer .compose-btn { display: inline-flex; width: auto; margin: 8px 0 16px 12px; padding: 16px 22px; border-radius: 16px; background: #c2e7ff; color: #001d35; }
+body .gmail-content.content { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0 16px 28px 4px; }
+body .gmail-mailbox.mailbox { padding: 0; background: #fff; border-radius: 20px; box-shadow: 0 1px 3px rgba(60,64,67,.12); }
+body .gmail-mailbox .pager { display: flex; justify-content: center; gap: 18px; padding: 18px; }
+@media (max-width: 900px) {
+  body .layout.gmail-layout { display: block; }
+  body .sidebar.gmail-drawer { width: min(86vw, 360px); padding: 6px 0 28px; background: #fff; border-radius: 0 18px 18px 0; box-shadow: 4px 0 24px rgba(32,33,36,.28); }
+  body .gmail-drawer .compose-btn { display: none; }
+  body .gmail-content.content { padding: 0 0 104px; }
+  body .gmail-mailbox.mailbox { border-radius: 0; box-shadow: none; }
+  body .mobile-compose { display: inline-flex; right: 18px; bottom: 86px; padding: 15px 20px; border-radius: 16px; background: #c2e7ff; color: #001d35; }
+}
+html[data-theme="dark"] body .sidebar.gmail-drawer { background: #131314; }
+html[data-theme="dark"] body .gmail-mailbox.mailbox { background: #1e1f20; }
+@media (max-width: 900px) { html[data-theme="dark"] body .sidebar.gmail-drawer { background: #1e1f20; } }
