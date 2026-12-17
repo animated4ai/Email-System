@@ -92,8 +92,8 @@
       {% if labels is defined and labels %}
       <details class="labels-details">
         <summary>Labels</summary>
-        {% for label in labels %}
-        <a href="{{ url_for('mailbox', folder='label-' + label) }}" class="nav-item label-item{{ ' active' if folder|default('') == 'label-' + label }}"><span class="label-dot label-{{ label|lower }}"></span><span class="nav-label">{{ label }}</span></a>
+        {% for label, color in labels %}
+        <a href="{{ url_for('mailbox', folder='label-' + label) }}" class="nav-item label-item{{ ' active' if folder|default('') == 'label-' + label }}"><span class="label-dot" style="background:{{ color }}"></span><span class="nav-label">{{ label }}</span></a>
         {% endfor %}
       </details>
       {% endif %}
