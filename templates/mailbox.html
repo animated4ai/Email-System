@@ -50,7 +50,7 @@
               <label class="row-label-field">Label
                 <select name="label" class="label-select" aria-label="Label">
                   <option value="">No label</option>
-                  {% for name, color in labels.items() %}<option value="{{ name }}" {{ 'selected' if row_label == name }}>{{ name }}</option>{% endfor %}
+                  {% for name, color in labels %}<option value="{{ name }}" {{ 'selected' if row_label == name }}>{{ name }}</option>{% endfor %}
                 </select>
               </label>
               <button name="action" value="label" class="btn label-btn small-btn" type="submit">Tag</button>
