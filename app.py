@@ -1054,7 +1054,7 @@ def inject_gmail_counts():
     for folder in ("inbox",) + GMAIL_FOLDERS:
         sql, params = folder_query(folder, user_id)
         suffix = " WHERE is_read = 0" if folder in unread_folders else ""
-        row = db.execute("SELECT COUNT(*) AS c FROM (" + sql + ")" + suffix, params).fetchone()
+        row = db.execute("SELECT COUNT(*) AS c FROM (" + sql.rsplit(" ORDER BY", 1)[0] + ")" + suffix, params).fetchone()
         counts[folder] = row["c"] if row else 0
     return {"counts": counts}
 
@@ -1073,7 +1073,7 @@ def _gmail_mailbox(folder):
     per_page = 20
     db = get_db()
     sql, params = folder_query(folder, user_id, q)
-    total_row = db.execute("SELECT COUNT(*) AS c FROM (" + sql + ")", params).fetchone()
+    total_row = db.execute("SELECT COUNT(*) AS c FROM (" + sql.rsplit(" ORDER BY", 1)[0] + ")", params).fetchone()
     total = total_row["c"] if total_row else 0
     emails = db.execute(
         sql + " LIMIT ? OFFSET ?", params + [per_page, (page - 1) * per_page]
