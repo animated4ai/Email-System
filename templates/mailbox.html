@@ -1,63 +1,82 @@
 {% extends "base.html" %}
-{% block title %}{{ folder.replace('label-', 'Label: ')|capitalize }}{% endblock %}
+{% set titles = {'inbox': 'Primary', 'primary': 'Primary', 'all-inboxes': 'All inboxes', 'promotions': 'Promotions', 'social': 'Social', 'updates': 'Updates', 'all-labels': 'All labels', 'starred': 'Starred', 'snoozed': 'Snoozed', 'important': 'Important', 'purchases': 'Purchases', 'sent': 'Sent', 'scheduled': 'Scheduled', 'outbox': 'Outbox', 'drafts': 'Drafts', 'trash': 'Trash', 'all': 'All Mail'} %}
+{% set heading = titles.get(folder, folder.replace('label-', 'Label: ').replace('-', ' ')|title) %}
+{% block title %}{{ heading }} - CodeBrothers Mail{% endblock %}
 {% block content %}
-<h1 class="page-title gradient-text">{{ folder.replace('label-', 'Label: ')|capitalize }}</h1>
-<p class="muted">{{ total }} message(s){% if q %} matching “{{ q }}”{% endif %}</p>
-{% if folder == 'scheduled' %}<div class="feature-panel schedule-panel">Scheduled emails send automatically at their date/time (server time). Use Send now to deliver immediately.</div>{% endif %}
-{% if folder == 'snoozed' %}<div class="feature-panel snooze-panel">Snoozed emails return to your Inbox at the time shown. Use Unsnooze to bring one back now.</div>{% endif %}
-<form method="get" class="row search-row">
-  <input name="q" value="{{ q }}" placeholder="Search subject, body, sender…">
-  <button class="btn" type="submit">Search</button>
-</form>
-<table class="mail-table">
-  <tr><th></th><th>From</th><th>Subject</th><th>Date</th><th>Actions</th></tr>
+<section class="mailbox gmail-mailbox" aria-label="{{ heading }}">
+  <div class="mailbox-head">
+    <h1 class="mailbox-title">{{ heading }}</h1>
+    <p class="mailbox-count">{{ total }} message{{ 's' if total != 1 }}{% if q %} matching &ldquo;{{ q }}&rdquo; <a href="{{ url_for('mailbox', folder=folder) }}">Clear search</a>{% endif %}</p>
+  </div>
+  {% if folder in ('inbox', 'primary', 'promotions', 'social', 'updates', 'all-inboxes') %}
+  <nav class="category-tabs" aria-label="Inbox categories">
+    {% for key, label in [('primary', 'Primary'), ('promotions', 'Promotions'), ('social', 'Social'), ('updates', 'Updates')] %}
+    <a href="{{ url_for('mailbox', folder=key) }}" class="category-tab{{ ' active' if folder == key or (key == 'primary' and folder == 'inbox') }}"><span>{{ label }}</span>{% if counts is defined and counts and counts.get(key) %}<span class="tab-count">{{ '99+' if counts.get(key) > 99 else counts.get(key) }}</span>{% endif %}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% if folder == 'scheduled' %}<div class="feature-panel schedule-panel">Scheduled emails send automatically at their date/time (server time). Use Send now to deliver immediately.</div>{% endif %}
+  {% if folder == 'snoozed' %}<div class="feature-panel snooze-panel">Snoozed emails return to your Inbox at the time shown. Use Unsnooze to bring one back now.</div>{% endif %}
+  {% if folder == 'outbox' %}<div class="feature-panel schedule-panel">Outbox shows queued mail waiting to be sent.</div>{% endif %}
+  <div class="mail-list" role="list">
   {% for e in emails %}
-  {% set row_label = e['label'] if 'label' in e.keys() else '' %}
-  {% set row_snoozed = e['snoozed_until'] if 'snoozed_until' in e.keys() else '' %}
-  <tr class="{{ '' if e.is_read else 'unread' }}">
-    <td class="star-cell">{{ '★' if e.is_starred else '☆' }}</td>
-    <td><span class="avatar small">{{ (e.sender_display or e.sender_name)[:1]|upper }}</span> {{ e.sender_display or e.sender_name }}</td>
-    <td>
-      <a href="{{ url_for('view_email', email_id=e.id) }}">{{ e.subject or '(no subject)' }}</a>
-      {% if row_label %}<span class="label-chip" style="background:{{ label_colors.get(row_label, '#5f6368') }}">{{ row_label }}</span>{% endif %}
-      {% if folder == 'scheduled' and e.scheduled_at %}<span class="label-chip pink-bg">Scheduled {{ e.scheduled_at }}</span>{% endif %}
-      {% if row_snoozed %}<span class="label-chip purple-bg">Snoozed until {{ row_snoozed }}</span>{% endif %}
-      <br><span class="muted">{{ e.body[:90] }}</span>
-    </td>
-    <td>{{ e.scheduled_at if folder == 'scheduled' and e.scheduled_at else e.created_at }}</td>
-    <td>
-      <form method="post" action="{{ url_for('mail_action', email_id=e.id) }}" class="row-actions">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="next" value="{{ url_for('mailbox', folder=folder) }}">
-        <button name="action" value="star" class="btn secondary small-btn" type="submit">{{ 'Unstar' if e.is_starred else 'Star' }}</button>
-        {% if folder == 'scheduled' %}
-          <button name="action" value="send_now" class="btn small-btn" type="submit">Send now</button>
-          <button name="action" value="cancel_schedule" class="btn secondary small-btn" type="submit">Cancel schedule</button>
-        {% elif folder == 'snoozed' %}
-          <button name="action" value="unsnooze" class="btn snooze-btn small-btn" type="submit">Unsnooze</button>
-        {% elif folder == 'inbox' %}
-          <button name="action" value="snooze" class="btn snooze-btn small-btn" type="submit" title="Snooze until tomorrow 9 AM server time">Snooze</button>
-        {% endif %}
-        <select name="label" class="label-select" aria-label="Label">
-          <option value="">No label</option>
-          {% for name, color in labels %}<option value="{{ name }}" {{ 'selected' if row_label == name }}>{{ name }}</option>{% endfor %}
-        </select>
-        <button name="action" value="label" class="btn label-btn small-btn" type="submit">Tag</button>
-        {% if folder == 'trash' %}
-          <button name="action" value="restore" class="btn secondary small-btn" type="submit">Restore</button>
-          <button name="action" value="delete" class="btn danger small-btn" type="submit">Delete forever</button>
-        {% else %}
-          <button name="action" value="trash" class="btn danger small-btn" type="submit">Trash</button>
-        {% endif %}
-      </form>
-    </td>
-  </tr>
+    {% set row_label = e['label'] if 'label' in e.keys() else '' %}
+    {% set row_snoozed = e['snoozed_until'] if 'snoozed_until' in e.keys() else '' %}
+    {% set sender = e.sender_display or e.sender_name %}
+    <article class="mail-row{{ ' unread' if not e.is_read }}" role="listitem">
+      <span class="mail-avatar avatar-c{{ sender|length % 6 }}" aria-hidden="true">{{ sender[:1]|upper }}</span>
+      <a class="mail-main" href="{{ url_for('view_email', email_id=e.id) }}">
+        <span class="mail-sender">{% if folder == 'drafts' %}<span class="draft-tag">Draft</span> {% endif %}{{ sender }}</span>
+        <span class="mail-subject">{{ e.subject or '(no subject)' }}{% if row_label %} <span class="label-chip" style="background:{{ label_colors.get(row_label, '#5f6368') }}">{{ row_label }}</span>{% endif %}{% if folder in ('scheduled', 'outbox') and e.scheduled_at %} <span class="label-chip pink-bg">Scheduled {{ e.scheduled_at }}</span>{% endif %}{% if row_snoozed %} <span class="label-chip purple-bg">Snoozed until {{ row_snoozed }}</span>{% endif %}</span>
+        <span class="mail-snippet">{{ e.body[:110] }}</span>
+      </a>
+      <div class="mail-meta">
+        <time class="mail-date" title="{{ e.scheduled_at if folder in ('scheduled', 'outbox') and e.scheduled_at else e.created_at }}">{{ (e.scheduled_at if folder in ('scheduled', 'outbox') and e.scheduled_at else e.created_at)[5:10] }}<span class="mail-time"> {{ (e.scheduled_at if folder in ('scheduled', 'outbox') and e.scheduled_at else e.created_at)[11:16] }}</span></time>
+        <form method="post" action="{{ url_for('mail_action', email_id=e.id) }}" class="mail-actions">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ url_for('mailbox', folder=folder) }}">
+          <button name="action" value="star" class="star-btn{{ ' starred' if e.is_starred }}" type="submit" aria-label="{{ 'Unstar' if e.is_starred else 'Star' }}" title="{{ 'Unstar' if e.is_starred else 'Star' }}">{{ '★' if e.is_starred else '☆' }}</button>
+          <details class="row-menu">
+            <summary aria-label="More actions" title="More actions">&#8942;</summary>
+            <div class="row-menu-panel">
+              {% if folder in ('scheduled', 'outbox') %}
+              <button name="action" value="send_now" class="btn small-btn" type="submit">Send now</button>
+              <button name="action" value="cancel_schedule" class="btn secondary small-btn" type="submit">Cancel schedule</button>
+              {% elif folder == 'snoozed' %}
+              <button name="action" value="unsnooze" class="btn snooze-btn small-btn" type="submit">Unsnooze</button>
+              {% elif folder in ('inbox', 'primary', 'all-inboxes') %}
+              <button name="action" value="snooze" class="btn snooze-btn small-btn" type="submit" title="Snooze until tomorrow 9 AM server time">Snooze</button>
+              {% endif %}
+              <label class="row-label-field">Label
+                <select name="label" class="label-select" aria-label="Label">
+                  <option value="">No label</option>
+                  {% for name, color in labels.items() %}<option value="{{ name }}" {{ 'selected' if row_label == name }}>{{ name }}</option>{% endfor %}
+                </select>
+              </label>
+              <button name="action" value="label" class="btn label-btn small-btn" type="submit">Tag</button>
+              {% if folder == 'trash' %}
+              <button name="action" value="restore" class="btn secondary small-btn" type="submit">Restore</button>
+              <button name="action" value="delete" class="btn danger small-btn" type="submit">Delete forever</button>
+              {% else %}
+              <button name="action" value="trash" class="btn danger small-btn" type="submit">Trash</button>
+              {% endif %}
+            </div>
+          </details>
+        </form>
+      </div>
+    </article>
   {% else %}
-  <tr><td colspan="5">No messages here.</td></tr>
+    <div class="empty-mail">
+      <div class="empty-mail-icon" aria-hidden="true">&#9993;</div>
+      <p>No messages here.</p>
+      <p class="muted">When mail arrives in {{ heading }}, it will show up here.</p>
+    </div>
   {% endfor %}
-</table>
-<div class="pager">
-  {% if page > 1 %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page-1) }}">← Prev</a>{% endif %}
-  {% if has_next %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page+1) }}">Next →</a>{% endif %}
-</div>
+  </div>
+  <div class="pager">
+    {% if page > 1 %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page-1) }}">&larr; Prev</a>{% endif %}
+    <span class="pager-page">Page {{ page }}</span>
+    {% if has_next %}<a href="{{ url_for('mailbox', folder=folder, q=q, page=page+1) }}">Next &rarr;</a>{% endif %}
+  </div>
+</section>
 {% endblock %}
