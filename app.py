@@ -877,3 +877,219 @@ def calendar_delete(event_id):
     return redirect(url_for("calendar"))
 
 
+
+
+# --- Gmail-style drawer folders: All inboxes, Primary, Promotions, Social,
+# Updates, All labels, Important, Purchases, Outbox (plus existing folders) ---
+GMAIL_NEW_FOLDERS = (
+    "all-inboxes", "primary", "promotions", "social", "updates",
+    "all-labels", "important", "purchases", "outbox",
+)
+GMAIL_FOLDERS = (
+    "all-inboxes", "primary", "promotions", "social", "updates", "all-labels",
+    "starred", "snoozed", "important", "purchases", "sent", "scheduled",
+    "outbox", "drafts", "trash",
+)
+_GMAIL_PROMO_WORDS = ("promotion", "offer", "sale", "discount", "deal", "newsletter", "% off", "coupon", "shop now", "limited time")
+_GMAIL_SOCIAL_WORDS = ("social", "follower", "friend request", "mentioned you", "liked your", "commented", "new connection", "invitation to connect")
+_GMAIL_UPDATE_WORDS = ("update", "notification", "alert", "security", "statement", "reminder", "confirmation code", "verify your", "account activity")
+_GMAIL_PURCHASE_WORDS = ("order", "receipt", "invoice", "purchase", "payment", "shipped", "delivery", "booking", "ticket", "refund")
+_GMAIL_IMPORTANT_WORDS = ("urgent", "important", "action required", "asap")
+
+
+def _gmail_keyword_clause(words):
+    clause = " OR ".join(
+        "LOWER(e.subject || ' ' || e.body || ' ' || COALESCE(r.label, '')) LIKE ?"
+        for _ in words
+    )
+    return "(" + clause + ")", ["%" + word + "%" for word in words]
+
+
+def _gmail_search_clause(q):
+    if not q:
+        return "", []
+    like = "%" + q.lower() + "%"
+    clause = (
+        " AND (LOWER(e.subject) LIKE ? OR LOWER(e.body) LIKE ?"
+        " OR LOWER(su.username) LIKE ?"
+        " OR LOWER(COALESCE(su.display_name, '')) LIKE ?)"
+    )
+    return clause, [like, like, like, like]
+
+
+def folder_query(folder, user_id, q=""):
+    """Return (sql, params) listing mail for a Gmail-style folder."""
+    search, search_params = _gmail_search_clause((q or "").strip())
+    recipient_select = (
+        "SELECT e.id, e.subject, e.body, e.created_at, e.scheduled_at, e.status, "
+        "su.username AS sender_name, su.display_name AS sender_display, "
+        "r.is_read, r.is_starred, r.label, r.snoozed_until "
+        "FROM emails e JOIN users su ON su.id = e.sender_id "
+        "JOIN recipients r ON r.email_id = e.id "
+    )
+    sender_select = (
+        "SELECT e.id, e.subject, e.body, e.created_at, e.scheduled_at, e.status, "
+        "su.username AS sender_name, su.display_name AS sender_display, "
+        "1 AS is_read, COALESCE(ss.is_starred, 0) AS is_starred, "
+        "COALESCE(ss.label, '') AS label, NULL AS snoozed_until "
+        "FROM emails e JOIN users su ON su.id = e.sender_id "
+        "LEFT JOIN sender_state ss ON ss.email_id = e.id AND ss.user_id = e.sender_id "
+    )
+    inbox_where = (
+        "WHERE r.user_id = ? AND r.is_trashed = 0 AND r.is_deleted = 0 "
+        "AND e.status = 'sent' "
+        "AND (r.snoozed_until IS NULL OR r.snoozed_until <= datetime('now'))"
+    )
+    promo, promo_params = _gmail_keyword_clause(_GMAIL_PROMO_WORDS)
+    social, social_params = _gmail_keyword_clause(_GMAIL_SOCIAL_WORDS)
+    updates, update_params = _gmail_keyword_clause(_GMAIL_UPDATE_WORDS)
+    promo_cond = "(" + promo + " OR r.label = 'Promotions')"
+    social_cond = "(" + social + " OR r.label = 'Social')"
+    update_cond = "(" + updates + " OR r.label = 'Finance')"
+
+    def recipient(where, params):
+        return recipient_select + where + search + " ORDER BY e.created_at DESC, e.id DESC", params + search_params
+
+    def sender(where, params):
+        return sender_select + where + search + " ORDER BY e.created_at DESC, e.id DESC", params + search_params
+
+    def union(recipient_where, recipient_params, sender_where, sender_params):
+        sql = (
+            recipient_select + recipient_where + search
+            + " UNION " + sender_select + sender_where + search
+            + " ORDER BY created_at DESC, id DESC"
+        )
+        return sql, recipient_params + search_params + sender_params + search_params
+
+    if folder in ("inbox", "all-inboxes"):
+        return recipient(inbox_where, [user_id])
+    if folder == "primary":
+        where = inbox_where + " AND NOT " + promo_cond + " AND NOT " + social_cond + " AND NOT " + update_cond
+        return recipient(where, [user_id] + promo_params + social_params + update_params)
+    if folder == "promotions":
+        return recipient(inbox_where + " AND " + promo_cond, [user_id] + promo_params)
+    if folder == "social":
+        return recipient(inbox_where + " AND " + social_cond, [user_id] + social_params)
+    if folder == "updates":
+        return recipient(inbox_where + " AND " + update_cond, [user_id] + update_params)
+    if folder == "important":
+        words, word_params = _gmail_keyword_clause(_GMAIL_IMPORTANT_WORDS)
+        where = (
+            "WHERE r.user_id = ? AND r.is_trashed = 0 AND r.is_deleted = 0 "
+            "AND e.status = 'sent' AND (r.is_starred = 1 OR r.label = 'Important' OR " + words + ")"
+        )
+        return recipient(where, [user_id] + word_params)
+    if folder == "purchases":
+        words, word_params = _gmail_keyword_clause(_GMAIL_PURCHASE_WORDS)
+        return recipient(inbox_where + " AND (" + words + " OR r.label = 'Purchases')", [user_id] + word_params)
+    if folder == "snoozed":
+        where = (
+            "WHERE r.user_id = ? AND r.is_trashed = 0 AND r.is_deleted = 0 "
+            "AND e.status = 'sent' AND r.snoozed_until IS NOT NULL "
+            "AND r.snoozed_until > datetime('now')"
+        )
+        return recipient(where, [user_id])
+    if folder == "sent":
+        where = "WHERE e.sender_id = ? AND e.status = 'sent' AND COALESCE(ss.is_trashed, 0) = 0 AND COALESCE(ss.is_deleted, 0) = 0"
+        return sender(where, [user_id])
+    if folder == "scheduled":
+        where = "WHERE e.sender_id = ? AND e.status = 'draft' AND e.scheduled_at IS NOT NULL AND COALESCE(ss.is_deleted, 0) = 0"
+        return sender(where, [user_id])
+    if folder == "outbox":
+        where = (
+            "WHERE e.sender_id = ? AND e.status = 'draft' AND e.scheduled_at IS NOT NULL "
+            "AND replace(e.scheduled_at, 'T', ' ') > datetime('now') "
+            "AND COALESCE(ss.is_deleted, 0) = 0"
+        )
+        return sender(where, [user_id])
+    if folder == "drafts":
+        where = "WHERE e.sender_id = ? AND e.status = 'draft' AND e.scheduled_at IS NULL AND COALESCE(ss.is_deleted, 0) = 0"
+        return sender(where, [user_id])
+    if folder == "starred":
+        return union(
+            "WHERE r.user_id = ? AND r.is_starred = 1 AND r.is_trashed = 0 AND r.is_deleted = 0 AND e.status = 'sent'",
+            [user_id],
+            "WHERE e.sender_id = ? AND COALESCE(ss.is_starred, 0) = 1 AND COALESCE(ss.is_trashed, 0) = 0 AND COALESCE(ss.is_deleted, 0) = 0",
+            [user_id],
+        )
+    if folder == "trash":
+        return union(
+            "WHERE r.user_id = ? AND r.is_trashed = 1 AND r.is_deleted = 0",
+            [user_id],
+            "WHERE e.sender_id = ? AND COALESCE(ss.is_trashed, 0) = 1 AND COALESCE(ss.is_deleted, 0) = 0",
+            [user_id],
+        )
+    if folder == "all-labels":
+        return union(
+            "WHERE r.user_id = ? AND COALESCE(r.label, '') <> '' AND r.is_trashed = 0 AND r.is_deleted = 0 AND e.status = 'sent'",
+            [user_id],
+            "WHERE e.sender_id = ? AND COALESCE(ss.label, '') <> '' AND COALESCE(ss.is_trashed, 0) = 0 AND COALESCE(ss.is_deleted, 0) = 0 AND e.status = 'sent'",
+            [user_id],
+        )
+    if folder.startswith("label-"):
+        label = folder[6:]
+        return union(
+            "WHERE r.user_id = ? AND r.label = ? AND r.is_trashed = 0 AND r.is_deleted = 0 AND e.status = 'sent'",
+            [user_id, label],
+            "WHERE e.sender_id = ? AND ss.label = ? AND COALESCE(ss.is_trashed, 0) = 0 AND COALESCE(ss.is_deleted, 0) = 0 AND e.status = 'sent'",
+            [user_id, label],
+        )
+    # "all" and anything unknown: every sent message the user can see.
+    return union(
+        "WHERE r.user_id = ? AND r.is_trashed = 0 AND r.is_deleted = 0 AND e.status = 'sent'",
+        [user_id],
+        "WHERE e.sender_id = ? AND COALESCE(ss.is_trashed, 0) = 0 AND COALESCE(ss.is_deleted, 0) = 0 AND e.status = 'sent'",
+        [user_id],
+    )
+
+
+@app.context_processor
+def inject_gmail_counts():
+    user_id = session.get("user_id")
+    if not user_id:
+        return {"counts": {}}
+    db = get_db()
+    unread_folders = {"inbox", "all-inboxes", "primary", "promotions", "social", "updates"}
+    counts = {}
+    for folder in ("inbox",) + GMAIL_FOLDERS:
+        sql, params = folder_query(folder, user_id)
+        suffix = " WHERE is_read = 0" if folder in unread_folders else ""
+        row = db.execute("SELECT COUNT(*) AS c FROM (" + sql + ")" + suffix, params).fetchone()
+        counts[folder] = row["c"] if row else 0
+    return {"counts": counts}
+
+
+_gmail_original_mailbox = app.view_functions.get("mailbox")
+
+
+def _gmail_mailbox(folder):
+    if folder not in GMAIL_NEW_FOLDERS:
+        return _gmail_original_mailbox(folder)
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    q = request.args.get("q", "").strip()
+    page = max(1, request.args.get("page", 1, type=int) or 1)
+    per_page = 20
+    db = get_db()
+    sql, params = folder_query(folder, user_id, q)
+    total_row = db.execute("SELECT COUNT(*) AS c FROM (" + sql + ")", params).fetchone()
+    total = total_row["c"] if total_row else 0
+    emails = db.execute(
+        sql + " LIMIT ? OFFSET ?", params + [per_page, (page - 1) * per_page]
+    ).fetchall()
+    return render_template(
+        "mailbox.html",
+        emails=emails,
+        folder=folder,
+        q=q,
+        page=page,
+        has_next=page * per_page < total,
+        total=total,
+        labels=LABELS,
+        label_colors=LABELS,
+    )
+
+
+if _gmail_original_mailbox is not None:
+    app.view_functions["mailbox"] = _gmail_mailbox
