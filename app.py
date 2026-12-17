@@ -1086,7 +1086,7 @@ def _gmail_mailbox(folder):
         page=page,
         has_next=page * per_page < total,
         total=total,
-        labels=dict(LABELS),
+        labels=LABELS,
         label_colors=dict(LABELS),
     )
 
