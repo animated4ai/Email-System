@@ -1,7 +1,7 @@
 """Gmail mobile drawer sidebar and category folder tests."""
 import re
 
-from test_app import client, csrf, login, logout, send_mail  # noqa: F401  (client is a fixture)
+from test_app import client, login, logout, register, send_mail  # noqa: F401
 
 SIDEBAR_ORDER = [
     "All inboxes", "Primary", "Promotions", "Social", "Updates", "All labels",
@@ -10,23 +10,10 @@ SIDEBAR_ORDER = [
 ]
 
 
-def register_user(client, username):
-    token = csrf(client, "/register")
-    return client.post("/register", data={
-        "csrf_token": token,
-        "username": username,
-        "first_name": username.title(),
-        "last_name": "Tester",
-        "display_name": username.title() + " Tester",
-        "password": "secret123",
-        "confirm_password": "secret123",
-    }, follow_redirects=True)
-
-
 def seed_mailbox(client):
-    register_user(client, "alice")
+    register(client, "alice", "alice@example.com")
     logout(client)
-    register_user(client, "bob")
+    register(client, "bob", "bob@example.com")
     login(client, "bob")
     send_mail(client, "alice", "Lunch tomorrow", "See you at noon")
     send_mail(client, "alice", "Weekend sale: 50% off", "Use this coupon offer")
